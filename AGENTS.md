@@ -231,6 +231,9 @@ Camada abstrata ("repositories", "entities", "helpers genéricos") só atrapalha
 - Erros do back: `throw new ApiError(404, 'Pedido não encontrado')` + `asyncHandler`.
 - CSS: classes em `kebab-case`, cores e espaçamentos em variáveis no `:root`.
 - Comentário só quando explica **por quê** — não repita o que o código já diz.
+- **Design System é a fonte visual**: antes de criar tela ou componente, consulte
+  `/design-system` (`src/paginas/DesignSystem.jsx`). Se o padrão existir, reuse; se não existir,
+  crie em tela real e registre na página **na mesma tarefa**.
 
 ---
 
@@ -359,6 +362,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 23/11/2026 | Configurações e Pedidos viram grupos na lateral, com subrotas reais |
 | 28/11/2026 | Sino/som/popup como aviso local; não substitui o polling |
 | 02/12/2026 | Push no aparelho (PWA) por loja, com VAPID no banco e inscrição por endpoint |
+| 02/12/2026 | `/design-system` vira a fonte visual: consultar antes de criar e registrar o padrão novo na mesma tarefa |
 
 ---
 
@@ -411,6 +415,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - ❌ Transformar protótipo em real sem o Jesse autorizar.
 - ❌ Reprecificar item que já está no pedido ao editar quantidade.
 - ❌ Fazer o push ser o único aviso de pedido novo.
+- ❌ Criar cor, fonte, espaçamento, botão ou cartão novo ignorando o `/design-system` — reuse o token/componente que já existe.
 
 ---
 
@@ -418,13 +423,15 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 
 1. **Ler este arquivo e o doc da área** antes de mexer (`docs/modelo-de-dados.md` para banco,
    `docs/rotas-api.md` para API).
-2. **Uma feature por vez.** Não adiantar trabalho da próxima sem o Jesse pedir.
-3. **Atualizar o checklist (seção 10)** ao terminar algo — é o que evita alucinação na próxima sessão.
-4. **Registrar decisão nova** em `docs/decisoes.md` e na seção 9.
-5. **Manter este guia como contrato, não como manual**: contexto, histórico e exemplos vivem
+2. **Consultar `/design-system` antes de desenhar** qualquer tela ou componente. Reusar o que
+   existe; o que for novo entra lá na mesma tarefa.
+3. **Uma feature por vez.** Não adiantar trabalho da próxima sem o Jesse pedir.
+4. **Atualizar o checklist (seção 10)** ao terminar algo — é o que evita alucinação na próxima sessão.
+5. **Registrar decisão nova** em `docs/decisoes.md` e na seção 9.
+6. **Manter este guia como contrato, não como manual**: contexto, histórico e exemplos vivem
    em `docs/`. Se uma seção começar a repetir um doc, corte daqui em vez de deixar os dois
    crescerem.
-6. **Avisar quando algo do plano não fizer mais sentido** — sugerir, não executar sozinho.
+7. **Avisar quando algo do plano não fizer mais sentido** — sugerir, não executar sozinho.
 
 ---
 
