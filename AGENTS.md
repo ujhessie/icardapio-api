@@ -44,10 +44,10 @@ Regras da fase:
    leva a etiqueta "protótipo" e não cria endpoint, model nem campo no banco. Hoje não existe
    nenhum — e transformar protótipo em real só com o Jesse mandando.
 2. **Toda tela segue o design system** (`estilos/variaveis.css`): CSS puro, destaque `#e85d04`.
-   Tipografia servida pelo próprio projeto: **Inter** na interface, **Fraunces** nos títulos e
-   **JetBrains Mono** em número/preço/tempo. No público (landing e cardápio), **Anton** nos títulos
-   e **Roboto Condensed** no corpo. O painel tem paleta própria (fundo frio, roxo `#6c4cf1`,
-   raio 16px); o público usa a cor da loja.
+   Tipografia servida pelo próprio projeto, **sem nenhuma serifada**: **Inter** na interface e nos
+   títulos (h1 no peso 650, tracking fechado) e **JetBrains Mono** em número/preço/tempo. No
+   público (landing e cardápio), **Anton** nos títulos e **Roboto Condensed** no corpo. O painel
+   tem paleta própria (fundo frio, roxo `#6c4cf1`, raio 16px); o público usa a cor da loja.
 3. **Toda tela tem URL**, estado vazio, hover, foco visível, texto em português e funciona em 320px.
 4. **Celular é primeira classe**: painel, cardápio, checkout e acompanhamento são desenhados no
    toque primeiro, não como sobra do desktop.
@@ -363,6 +363,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 28/11/2026 | Sino/som/popup como aviso local; não substitui o polling |
 | 02/12/2026 | Push no aparelho (PWA) por loja, com VAPID no banco e inscrição por endpoint |
 | 02/12/2026 | `/design-system` vira a fonte visual: consultar antes de criar e registrar o padrão novo na mesma tarefa |
+| 02/12/2026 | Fora a serifada: Inter assume o h1 (peso 650); Fraunces e seu arquivo saem do projeto |
 
 ---
 

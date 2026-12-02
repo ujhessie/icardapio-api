@@ -287,7 +287,7 @@ navegador. Ao mesmo tempo, a interface não tinha identidade tipográfica.
 **Decisão:** `POST /uploads/assinatura` só assina; o navegador envia o arquivo direto ao Cloudinary,
 em pasta por loja, com transformação por tipo (produto 900×900, logo `c_limit,w_400`, capa
 `c_limit,w_1600` para não cortar nome escrito na arte). Fontes passam a ser servidas pelo projeto:
-**Inter** (interface), **Fraunces** (títulos), **JetBrains Mono** (número/preço/tempo).
+**Inter** (interface e títulos), **JetBrains Mono** (número/preço/tempo).
 **Consequência:** o limite da Vercel deixa de importar e a secret nunca sai do servidor. Sem as
 variáveis `CLOUDINARY_*`, a rota responde 503 e o campo de imagem fica indisponível.
 
@@ -409,4 +409,17 @@ público é aguardado de propósito (a função serverless pode morrer depois da
 push não derruba o pedido.
 **Consequência:** aviso confiável fora da aba, mas depende de HTTPS, PWA instalável e permissão do
 usuário. Continua sendo complemento do polling, do sino e do popup — nunca a única fonte.
+
+---
+
+## 035 — Fora a serifada: Inter assume os títulos (02/12/2026)
+
+**Contexto:** o painel tinha duas famílias (Inter no corpo, Fraunces no h1) e a Fraunces era a
+única serifada do produto. O peso e o contraste dela puxavam o olho para o título e brigavam com
+a interface, além de custar 67 KB de fonte só para o h1.
+**Decisão:** `--fonte-titulo` passa a apontar para a Inter. O h1 sai no peso 650 com tracking
+fechado (`-0.022em`) — a hierarquia vem do tamanho e do peso, não de trocar de família. O arquivo
+`fraunces-variavel.woff2` foi removido de `public/fontes/`.
+**Consequência:** uma família a menos no painel, 67 KB a menos de download e nenhuma serifada no
+projeto. O público continua com Anton + Roboto Condensed, que também são sans.
 
