@@ -12,6 +12,12 @@ const env = {
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME,
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY,
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET,
+  // Push: as chaves VAPID são opcionais. Sem elas a API gera um par na primeira
+  // vez e guarda no banco (coleção Configuracao) — assim funciona em qualquer
+  // ambiente sem cadastro manual. Com elas no ambiente, o ambiente manda.
+  vapidPublica: process.env.VAPID_PUBLICA,
+  vapidPrivada: process.env.VAPID_PRIVADA,
+  pushContato: process.env.PUSH_CONTATO || 'mailto:contato@icardapio.app',
 }
 
 // Falha cedo e com mensagem clara se faltar configuração.

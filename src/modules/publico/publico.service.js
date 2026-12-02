@@ -10,6 +10,7 @@ import mongoose from 'mongoose'
 import { ApiError } from '../../lib/ApiError.js'
 import { statusDaLoja } from '../../lib/horario.js'
 import { pedidoPublico } from '../../lib/pedidoPublico.js'
+import { enviarParaLoja } from '../../lib/push.js'
 import { emitirParaLoja } from '../../lib/socket.js'
 import { Bairro } from '../../models/Bairro.js'
 import { Categoria } from '../../models/Categoria.js'
@@ -298,6 +299,25 @@ export async function criarPedido(slug, dados = {}) {
   // Avisa o painel da loja na hora: sem isso o lojista só veria o pedido
   // recarregando a página.
   emitirParaLoja(loja._id, 'pedido:novo', { pedido: pedidoPublico(pedido) })
+
+  /*
+   * Notificação no aparelho. É o que avisa quando o painel está fechado ou o
+   * celular bloqueado — o socket e o sino só alcançam a aba aberta.
+   *
+   * Esperado de propósito: na Vercel a função pode ser encerrada assim que a
+   * resposta sai, e um envio solto morreria pela metade. Falha aqui não pode
+   * derrubar o pedido.
+   */
+  try {
+    await enviarParaLoja(loja._id, {
+      titulo: `Novo pedido #${pedido.numero}`,
+      // Preços são guardados em centavos: 2600 é R$ 26,00.
+      corpo: `${cliente.nome} · R$ ${(total / 100).toFixed(2).replace('.', ',')}`,
+      url: '/admin/pedidos',
+    })
+  } catch (erro) {
+    console.error('Aviso de pedido novo falhou:', erro.message)
+  }
 
   return pedidoPublico(pedido)
 }
