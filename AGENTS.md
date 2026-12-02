@@ -9,39 +9,48 @@ Referência de mercado: Instadelivery — mas com menos recursos e mais rápido.
 > `icardapio-front` (React + Vite). Este guia é o mesmo nos dois — ele descreve o sistema
 > inteiro, não só metade dele.
 
-**Fase atual (03/11/2026): layout e fluxo primeiro, parte pesada depois.**
-O Jesse quer ver as telas e o caminho do usuário antes de gravar tudo no banco.
-A regra vale até ele dizer "vira a chave". O que já é real continua real; o que
-está marcado como protótipo não finge que funciona. **Pedidos e Horários já
-viraram reais** — não sobrou nenhuma tela de protótipo.
+**Fase atual (02/12/2026): MVP em operação — tudo o que está na tela é real.**
+O layout e o fluxo já foram validados com o Jesse e não existe mais tela de protótipo.
+Daqui para frente, feature nova entra **real**: model, rota, serviço, tela e doc na mesma
+tarefa. O que ainda falta está na seção 10.
 
 > Este arquivo é o **contrato** do projeto. Se algo aqui conflitar com o que você lembra,
 > vale o que está escrito aqui. Mudou uma decisão? Atualize este arquivo na mesma tarefa.
 
 ---
 
-## 1. Fase atual — o que é real e o que é protótipo
+## 1. O que está pronto (tudo real)
 
 | Área | Estado |
 |---|---|
 | Login, cadastro, superadmin e CRUD de lojas | real (API + banco) |
-| Cardápio (categorias e produtos) | real (API + banco) |
+| Cardápio (categorias, produtos, foto no Cloudinary) | real (API + banco) |
 | Bairros, taxa e tempo de entrega | real (API + banco) |
-| Cardápio público, carrinho, checkout e acompanhamento | real (API + atualização por polling) |
-| Pedidos no painel (quadro/kanban) | real (API + atualização por polling) |
+| Cardápio público (carrossel de capas, aviso, busca, modal, rodapé) | real (API + polling) |
+| Carrinho, checkout (delivery e retirada) e acompanhamento | real (API + polling de 3s) |
+| Pedidos no painel (quadro, histórico, busca, período, edição) | real (API + polling de 5s) |
+| Pedido lançado pelo painel (delivery, mesa, balcão) | real (API + banco) |
+| Fluxo configurável (etapas, auto-aceite, tempos e marcos) | real (API + banco) |
+| Balcão com link exclusivo (modo cliente / link / off) | real (API + banco) |
 | Horário de funcionamento (grade + datas especiais + interruptor) | real (API + banco) |
 | Histórico do cliente ("Meus pedidos") | real (API + ids no `localStorage`) |
+| Aviso de pedido novo: sino, som, popup e push no aparelho | real (PWA + Web Push) |
+| Configurações da loja (atendimento, horários, identidade) | real (API + banco) |
+| Landing de self-service em `/` | real (site) |
 
 Regras da fase:
 
-1. Protótipo vive na memória da página, leva a etiqueta "protótipo" na tela e não
-   cria endpoint, model nem campo no banco. **Hoje não existe nenhuma tela de
-   protótipo** — se criar uma, siga esta regra e apague ao virar real.
-2. Transformar protótipo em real só com o Jesse mandando. Aí sim: model, rota,
-   serviço, tela e doc, na mesma tarefa.
-3. Toda tela segue o design system existente (`estilos/variaveis.css`): CSS puro,
-   `system-ui`, destaque `#e85d04`, raio 10px, cards brancos com borda.
-4. Toda tela tem URL, estado vazio, hover, foco visível e texto em português.
+1. **Tela nova é real.** Se algum dia precisar de protótipo, ele vive na memória da página,
+   leva a etiqueta "protótipo" e não cria endpoint, model nem campo no banco. Hoje não existe
+   nenhum — e transformar protótipo em real só com o Jesse mandando.
+2. **Toda tela segue o design system** (`estilos/variaveis.css`): CSS puro, destaque `#e85d04`.
+   Tipografia servida pelo próprio projeto: **Inter** na interface, **Fraunces** nos títulos e
+   **JetBrains Mono** em número/preço/tempo. No público (landing e cardápio), **Anton** nos títulos
+   e **Roboto Condensed** no corpo. O painel tem paleta própria (fundo frio, roxo `#6c4cf1`,
+   raio 16px); o público usa a cor da loja.
+3. **Toda tela tem URL**, estado vazio, hover, foco visível, texto em português e funciona em 320px.
+4. **Celular é primeira classe**: painel, cardápio, checkout e acompanhamento são desenhados no
+   toque primeiro, não como sobra do desktop.
 
 ---
 
@@ -54,12 +63,13 @@ Regras da fase:
 | Estilo | **CSS puro** (arquivos `.css` por escopo) |
 | Back | Node.js + Express |
 | Banco | MongoDB Atlas + Mongoose |
-| Tempo real | polling (3s no pedido, 5s no painel) |
+| Tempo real | polling (3s no pedido, 5s no painel) + Web Push |
 | Autenticação | JWT + bcryptjs |
-| Imagens (futuro) | Cloudinary |
+| Imagens | Cloudinary (upload assinado direto do navegador) |
 | Deploy | Vercel (front estático + API serverless) + MongoDB Atlas |
 
 Ambiente: Node 24, npm 11, Windows. Back em ESM (`"type": "module"`).
+O front é PWA: `manifest.webmanifest` com `start_url` em `/admin`.
 
 ---
 
@@ -84,12 +94,14 @@ cd "D:\Projetos Dev\icardapio-front"
 | O quê | Endereço |
 |---|---|
 | Front (seu PC) | http://localhost:5173 |
-| Front (celular no mesmo Wi-Fi) | http://192.168.100.61:5173 |
+| Front (celular no mesmo Wi-Fi) | http://192.168.100.61:5173 (confira o IP com `ipconfig`) |
 | API | http://localhost:4000/api |
 | Saúde da API | http://localhost:4000/api/saude |
 
-O `--host 0.0.0.0` é o que libera abrir no celular. Se a rede mudar, o IP muda —
-confira com `ipconfig`.
+**Antes de testar, confira `/api/saude`.** Se o banco não estiver conectado, o front mostra
+"Não foi possível falar com o servidor" — e o problema é a API, não a tela.
+
+O `--host 0.0.0.0` é o que libera abrir no celular (e é obrigatório para testar push).
 
 Superadmin: `& npm.cmd run criar-superadmin` dentro de `icardapio-api`.
 
@@ -138,6 +150,8 @@ ligados ao GitHub). Não é preciso abrir o painel.
 
 `VITE_URL_API` só passa a valer no próximo build (o Vite grava no bundle).
 `URL_FRONT` exige redeploy da API pra valer.
+As chaves de push (VAPID) **não precisam de variável**: são geradas uma vez e guardadas
+na coleção `Configuracao`. Se quiser fixá-las, use `VAPID_PUBLICA` / `VAPID_PRIVADA`.
 
 > **Atenção no PowerShell desta máquina:** o `npm` é bloqueado por execution policy.
 > Use `cmd /c "npm run dev"`, `& npm.cmd run dev` ou abra o terminal no CMD.
@@ -161,7 +175,8 @@ icardapio-api/                 ← repositório da API (Express + Mongo)
     ├── models/                ← um arquivo por coleção
     ├── modules/               ← uma pasta por assunto (routes/controller/service)
     ├── middlewares/           ← autenticar, exigirSuperadmin, tratarErro
-    ├── lib/                   ← socket.js, ApiError.js, asyncHandler.js, horario.js
+    ├── lib/                   ← push.js, cloudinary.js, pedidoPublico.js, horario.js,
+    │                            socket.js, ApiError.js, asyncHandler.js
     └── scripts/               ← criar-superadmin.js, seed.js
 ```
 
@@ -171,15 +186,16 @@ icardapio-front/               ← repositório do site (React + Vite)
 ├── README.md
 ├── vercel.json                ← rewrite de SPA (senão F5 em rota interna dá 404)
 ├── index.html
+├── public/                    ← manifest, ícones e fontes
 └── src/
     ├── main.jsx, App.jsx
-    ├── estilos/               ← variaveis.css, global.css
+    ├── estilos/               ← variaveis.css, global.css, fontes.css
     ├── rotas/                 ← rotas.jsx, RotaProtegida.jsx, RotaDaLoja.jsx
     ├── paginas/
-    │   ├── publico/           ← cardápio, checkout, acompanhar, cadastro
-    │   └── admin/             ← login, painel, pedidos, cardápio, horários, delivery
+    │   ├── publico/           ← landing, cardápio, checkout, acompanhar, meus pedidos, cadastro
+    │   └── admin/             ← login, painel, pedidos, cardápio, delivery, configurações
     ├── componentes/           ← comuns/, publico/, admin/
-    ├── servicos/              ← api.js, tempoReal.js + um por recurso
+    ├── servicos/              ← api.js, tempoReal.js, notificacoes.js, som.js + um por recurso
     ├── contextos/             ← Auth, Carrinho, Loja
     ├── hooks/
     └── utils/
@@ -189,13 +205,13 @@ icardapio-front/               ← repositório do site (React + Vite)
 
 | Estou criando... | Vai em |
 |---|---|
-| Rota nova da API | `back/src/modules/<assunto>/routes.js` |
+| Rota nova da API | `icardapio-api/src/modules/<assunto>/<assunto>.routes.js` |
 | Regra de negócio | `service.js` do módulo — **nunca** no controller |
-| Campo novo no banco | `back/src/models/` **e** `docs/modelo-de-dados.md` |
-| Tela nova | `front/src/paginas/<publico ou admin>/` |
-| Peça reutilizável | `front/src/componentes/` |
-| Chamada de API | `front/src/servicos/` |
-| Estado compartilhado | `front/src/contextos/` |
+| Campo novo no banco | `icardapio-api/src/models/` **e** `docs/modelo-de-dados.md` |
+| Tela nova | `icardapio-front/src/paginas/<publico ou admin>/` |
+| Peça reutilizável | `icardapio-front/src/componentes/` |
+| Chamada de API | `icardapio-front/src/servicos/` |
+| Estado compartilhado | `icardapio-front/src/contextos/` |
 | Decisão de arquitetura | `docs/decisoes.md` + seção 9 daqui |
 
 **Regra das pastas:** só crie pasta quando ela tiver **3 arquivos ou mais**.
@@ -224,15 +240,18 @@ Detalhes completos em [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
 
 | Coleção | Campos principais |
 |---|---|
-| **Loja** | nome, slug, telefone, logo, cor, aberta, `situacao` (`pendente` \| `ativa` \| `suspensa`) |
+| **Loja** | nome, slug, telefone, endereco, logo, capa/capas, aviso, corPrimaria, aberta, horarios, datasEspeciais, redesSociais, mostrarHorarios, tempos, fluxoPedidos, `situacao`, proximoNumero |
 | **Usuario** | nome, email, senhaHash, papel (`superadmin` \| `dono` \| `atendente`), lojaId |
 | **Categoria** | lojaId, nome, ordem, ativa |
 | **Produto** | lojaId, categoriaId, nome, descricao, preco, imagem, disponivel, ordem |
 | **Bairro** | lojaId, nome, taxaEntrega, tempoEstimado, ativo |
-| **Pedido** | lojaId, numero, cliente, tipo, endereco, bairroId, taxaEntrega, itens[], totais, status, pagamento |
+| **Pedido** | lojaId, numero, cliente, tipo (`delivery` \| `balcao` \| `mesa`), mesa, endereco, bairroId, taxaEntrega, itens[], totais, status, pagamento, aceitoAutomaticamente, arquivado, marcos |
+| **Configuracao** | chave/valor único por instalação (hoje: chaves VAPID do push) |
+| **InscricaoPush** | lojaId, endpoint, chaves, navegador (um registro por aparelho) |
 
 Status do pedido: `novo → aceito → preparando → pronto → saiu_entrega → entregue`
-(e `cancelado` a qualquer momento antes de entregue).
+(e `cancelado` a qualquer momento antes de entregue). A ordem é a régua, mas o status
+**pode voltar** uma etapa — ver regra 5.
 
 ---
 
@@ -241,16 +260,18 @@ Status do pedido: `novo → aceito → preparando → pronto → saiu_entrega �
 Detalhes em [`docs/rotas-api.md`](docs/rotas-api.md). Todas começam com `/api`.
 
 - `GET /api/saude` — status da API e do banco
-- `POST /api/auth/login` — login do lojista
-- `GET /api/auth/eu` — dados do usuário logado
+- `POST /api/auth/login` — login do lojista · `GET /api/auth/eu` — usuário logado
 - `POST /api/cadastro` — cadastro público (loja nasce `pendente`)
-- `/api/lojas` — CRUD de lojas (superadmin)
-- `/api/minha-loja` — dados da própria loja (dono/atendente)
+- `/api/lojas` — CRUD de lojas (superadmin) · `/api/minha-loja` — a própria loja
 - `/api/super/resumo` — panorama do superadmin
-- `/api/cardapio` — categorias e produtos (dono/atendente)
-- `/api/bairros` — bairros e taxas (dono/atendente)
-- `/api/pedidos` — pedidos do painel (dono/atendente): `GET /` (filtros `status`, `hoje=1`, `arquivados=1`), `GET /resumo`, `GET /:id`, `PATCH /:id/status`, `PATCH /:id/arquivar`, `DELETE /:id`
-- `/api/publico/:slug` — cardápio, criação e acompanhamento de pedido **sem login**
+- `/api/cardapio` — categorias e produtos · `/api/bairros` — bairros e taxas
+- `/api/pedidos` — painel: `GET /` (filtros `status`, `hoje`, `arquivados`, `busca`,
+  `periodo`, `pagina`, `limite`, `tudo`), `POST /`, `GET /:id`, `PATCH /:id` (editar),
+  `PATCH /:id/status`, `PATCH /:id/arquivar`, `DELETE /:id`, `GET /resumo`, `GET /estatisticas`
+- `/api/publico/:slug` — cardápio, criação e acompanhamento **sem login** (no modo `link`,
+  o cardápio recebe `?codigo=` e o pedido recebe `codigoBalcao` no body)
+- `/api/uploads/assinatura` — assinatura do Cloudinary (nunca recebe arquivo)
+- `/api/push` — `GET /chave`, `POST /inscricao`, `DELETE /inscricao`, `POST /teste`
 
 ---
 
@@ -259,12 +280,16 @@ Detalhes em [`docs/rotas-api.md`](docs/rotas-api.md). Todas começam com `/api`.
 1. **`lojaId` sempre.** Toda consulta ao banco filtra por `lojaId`, exceto superadmin.
 2. **`lojaId` nunca vem do body.** Ele vem do token JWT. Body com `lojaId` é ignorado.
 3. **Preço congelado.** O item do pedido guarda `nome` e `precoUnitario` do momento da compra.
+   Editar um pedido em andamento **mantém o preço dos itens que já estavam nele**.
 4. **Taxa de entrega vem do bairro**, calculada no back. O front nunca envia o valor da taxa.
-5. **Status só avança** na ordem definida. `cancelado` não volta atrás.
+5. **Status anda para frente e pode voltar uma etapa** (`PATCH /:id/status`), porque quem
+   atende clica cedo demais e precisa corrigir. Voltar apaga os marcos das etapas que
+   deixaram de existir. `cancelado` é final e pedido `entregue` não muda.
 6. **Slug da loja é único** e não muda depois de criado (é a URL pública do cliente).
-7. **Número do pedido é sequencial por loja**, não global.
+7. **Número do pedido é sequencial por loja**, não global (`$inc` atômico em `proximoNumero`).
 8. **Nenhuma senha em texto puro.** Sempre `bcryptjs`.
-9. **Pedido só é criado se a loja estiver `aberta` e `ativa`.**
+9. **Pedido público só é criado se a loja estiver `aberta` e `ativa`.** Pedido lançado pelo
+   painel ignora o horário — o lojista sabe o que está fazendo.
 10. **Loja `pendente` ou `suspensa` não aparece no público** e não aceita pedido.
 11. **`situacao` é do superadmin, `aberta` é do dono.** Nenhum dos dois mexe no outro.
 12. **Cadastro público sempre nasce `pendente`** — não existe caminho que pule a aprovação.
@@ -280,6 +305,22 @@ Detalhes em [`docs/rotas-api.md`](docs/rotas-api.md). Todas começam com `/api`.
 17. **O cliente acompanha o pedido pelo mesmo canal**, consultando a cada 3s (15s quando o
     pedido já terminou), sem login — o id do pedido é o segredo, igual ao link.
     O que vai para o cliente é sempre `pedidoPublico()`, nunca o documento cru.
+18. **Push é aviso extra, não a única fonte.** O quadro continua com polling, sino e popup;
+    se o push falhar, o pedido não pode passar despercebido.
+19. **A inscrição de push é do aparelho, não do usuário.** O `endpoint` identifica a inscrição;
+    reinscrever atualiza o mesmo registro. Inscrição morta (404/410) é apagada na hora.
+20. **Balcão segue o modo da loja**: `cliente` (qualquer um retira), `link` (só com o código
+    do endereço exclusivo) ou `off`. Gerar novo link **rotaciona o código** e derruba o antigo.
+21. **Upload nunca passa pela API.** A rota só devolve a assinatura; o arquivo vai do navegador
+    direto para o Cloudinary, dentro de uma pasta por loja.
+22. **Capas e redes têm teto**: até **5 capas** no carrossel e **6 redes** no rodapé.
+    `capa` espelha sempre a primeira arte de `capas` (é o que loja antiga lê).
+23. **Auto-aceite** grava `aceitoAutomaticamente` e o marco `aceitoEm` na criação, para o
+    contador da etapa não começar errado.
+24. **Telefone do cliente**: obrigatório no pedido público, opcional no pedido do painel
+    (mesa e balcão nem sempre têm).
+25. **Itens do pedido público precisam estar disponíveis**; no pedido do painel, item
+    indisponível pode ser lançado (o lojista está montando o pedido, não vendendo do cardápio).
 
 ---
 
@@ -293,30 +334,31 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 02/11/2026 | Multi-loja desde o início, com `lojaId` em todas as coleções |
 | 02/11/2026 | MongoDB Atlas grátis desde o desenvolvimento (mesmo banco do futuro deploy) |
 | 02/11/2026 | Login com email + senha, JWT e papel `superadmin` |
-| 02/11/2026 | Tempo real com Socket.io (kanban e acompanhamento do cliente) |
-| 02/11/2026 | MVP = fluxo completo mínimo, sem relatórios, cupom ou pagamento online |
 | 02/11/2026 | JavaScript puro e CSS puro — sem TypeScript e sem framework de CSS |
 | 02/11/2026 | Cadastro público com aprovação: loja nasce `pendente` e o superadmin libera |
 | 02/11/2026 | Rotas da loja usam `exigirLoja`; superadmin fica fora do cardápio e bairros |
 | 02/11/2026 | Cardápio público em uma resposta só (`GET /api/publico/:slug`) |
 | 02/11/2026 | Carrinho no `localStorage`, separado por slug; preço recalculado no back |
-| 02/11/2026 | Acompanhamento do pedido por polling de 20s até o Socket.io da fase 4 |
-| 03/11/2026 | **Layout e fluxo primeiro**: Pedidos e Horários viram protótipo visual antes da API |
-| 03/11/2026 | Protótipo não cria endpoint nem model; o que é real continua real |
-| 03/11/2026 | Pedidos saiu do protótipo: painel lê a API, atualiza por Socket.io e ganhou arquivar/remover |
-| 03/11/2026 | Arquivar é o botão principal (reversível, preserva relatório); remover fica só para cancelado |
-| 03/11/2026 | Acompanhamento do cliente virou tempo real (Socket.io); polling de 20s só como rede de segurança |
-| 03/11/2026 | Horários virou real: grade da semana + datas especiais no model `Loja`, regra em `lib/horario.js` |
-| 03/11/2026 | O interruptor `aberta` é a última palavra — grade vazia significa "vale só o interruptor" (protege lojas antigas) |
-| 03/11/2026 | `statusDaLoja` é duplicado de propósito: o back decide e recusa pedido; o front só recalcula para exibir ao vivo |
-| 03/11/2026 | Histórico do cliente sem login: só os ids ficam no `localStorage`; dados e status vêm sempre frescos da API |
-| 03/11/2026 | "Repetir pedido" joga itens no carrinho com preço de hoje e avisa o que saiu do cardápio — nunca cria pedido direto |
-| 03/11/2026 | Cardápio com capa da loja, modal do produto e categorias fixas; barra compacta só nas telas internas |
-| 04/11/2026 | Checkout em página única com resumo fixo (desktop) e barra de envio fixa (celular); dados do cliente lembrados no aparelho |
-| 04/11/2026 | Acompanhamento com status grande, WhatsApp com o nº do pedido e "pedir de novo" no fim |
+| 03/11/2026 | Horários reais: grade da semana + datas especiais; o interruptor é a última palavra |
+| 03/11/2026 | Histórico do cliente sem login: só os ids ficam no `localStorage` |
+| 03/11/2026 | "Repetir pedido" joga itens no carrinho com preço de hoje — nunca cria pedido direto |
+| 04/11/2026 | Checkout em página única; dados do cliente lembrados só no aparelho |
 | 04/11/2026 | Nome do produto: **iCardápio** (`icardapio.vercel.app`) |
-| 04/11/2026 | Deploy na Vercel: API vira função serverless (`api/index.js`) e o tempo real sai do Socket.io para polling |
-| 07/11/2026 | Quadro de pedidos com CSS próprio (`Pedidos.css`): arrastar e soltar, cancelados em gaveta e uma etapa por vez no celular |
+| 04/11/2026 | Deploy na Vercel: API serverless (`api/index.js`) e tempo real por polling |
+| 07/11/2026 | Quadro de pedidos com CSS próprio (`Pedidos.css`), uma etapa por vez no celular |
+| 08/11/2026 | Upload assinado direto no Cloudinary; a API só assina, nunca recebe arquivo |
+| 08/11/2026 | Tipografia própria servida pelo projeto (Inter, Fraunces, JetBrains Mono) |
+| 09/11/2026 | Fluxo de pedidos configurável por loja (etapas visíveis + auto-aceite) |
+| 10/11/2026 | Pedido lançado pelo painel (delivery, mesa, balcão) entra na mesma fila |
+| 10/11/2026 | Pedido em andamento pode ser editado; item antigo mantém o preço da compra |
+| 12/11/2026 | Balcão com link exclusivo e código de 6 caracteres; gerar novo derruba o antigo |
+| 13/11/2026 | Rodapé do cardápio com endereço, redes sociais e grade de horários |
+| 16/11/2026 | Landing de self-service na raiz; cardápio público com tipografia de título própria |
+| 19/11/2026 | Carrossel de até 5 capas + aviso curto no topo do cardápio |
+| 20/11/2026 | Histórico com busca, período e paginação; painel enxuto no topo |
+| 23/11/2026 | Configurações e Pedidos viram grupos na lateral, com subrotas reais |
+| 28/11/2026 | Sino/som/popup como aviso local; não substitui o polling |
+| 02/12/2026 | Push no aparelho (PWA) por loja, com VAPID no banco e inscrição por endpoint |
 
 ---
 
@@ -324,26 +366,35 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 
 ### Feito
 - [x] Fase 0 — estrutura, Atlas, `/api/saude`, front base, docs e git
-- [x] Fase 1 — models `Loja`/`Usuario`, login JWT, superadmin, CRUD de lojas, tela de login e painel
-- [x] Fase 1.5 — cadastro público com aprovação, painel do superadmin e URL personalizada da loja
-- [x] Fase 2 — CRUD de cardápio e bairros com taxa, com telas `/admin/cardapio` e `/admin/delivery`
-- [x] Fase 3 — loja pública: cardápio, carrinho, checkout e acompanhamento do pedido
-- [x] Fase 3.5 — protótipo visual de `/admin/pedidos` (quadro) e `/admin/horarios` (semana + datas especiais)
-- [x] Fase 4.0 — `/admin/pedidos` com dados reais: quadro, filtro Hoje/Todos, arquivar/desarquivar e apagar cancelado, tudo ao vivo pelo Socket.io
-- [x] Fase 4.1 — acompanhamento do cliente em tempo real: Socket.io na sala do pedido, status muda na tela em ~200ms; polling de 20s só como rede de segurança
-- [x] Fase 4.2 — `/admin/horarios` com dados reais: grade da semana, datas especiais e interruptor de emergência, com a mesma regra no cardápio e no bloqueio de pedido
-- [x] Fase 4.3 — "Meus pedidos" do cliente: histórico neste aparelho, status fresco da API e "repetir pedido" jogando no carrinho
-- [x] Fase 4.4 — cardápio público redesenhado: capa da loja, lista em 2 colunas, modal do produto e categorias fixas
-- [x] Fase 4.5 — checkout em página única (resumo fixo/barra no celular) e acompanhamento redesenhado com WhatsApp e repetir
-- [x] Fase 4.6 — adaptação para deploy: API serverless na Vercel (`api/index.js`), conexão do Mongo reaproveitada e tempo real por polling
-- [x] Fase 4.7 — `/admin/pedidos` redesenhado: `Pedidos.css` próprio, seis etapas numa fileira com rolagem presa no quadro, arrastar e soltar (só avança), cancelados em gaveta fechada e uma etapa por vez no celular
+- [x] Fase 1 — models `Loja`/`Usuario`, login JWT, superadmin, CRUD de lojas e painel
+- [x] Fase 1.5 — cadastro público com aprovação e painel do superadmin
+- [x] Fase 2 — CRUD de cardápio e bairros, com `/admin/cardapio` e `/admin/delivery`
+- [x] Fase 3 — loja pública: cardápio, carrinho, checkout e acompanhamento
+- [x] Fase 4.0 — `/admin/pedidos` com dados reais, arquivar/desarquivar e apagar cancelado
+- [x] Fase 4.1 — acompanhamento do cliente ao vivo
+- [x] Fase 4.2 — `/admin/horarios` real: grade, datas especiais e interruptor
+- [x] Fase 4.3 — "Meus pedidos" do cliente, com status fresco e "repetir pedido"
+- [x] Fase 4.4 — cardápio público redesenhado: capa, lista em colunas, modal e categorias fixas
+- [x] Fase 4.5 — checkout em página única e acompanhamento com WhatsApp e repetir
+- [x] Fase 4.6 — deploy na Vercel: API serverless e tempo real por polling
+- [x] Fase 4.7 — quadro de pedidos com `Pedidos.css`, arrastar e soltar e gaveta de cancelados
+- [x] Fase 4.8 — tempos por loja, marcos por etapa, contadores, filtro de abertos e tela Configurações
+- [x] Fase 4.9 — Cloudinary (foto de produto, logo e capa) e tipografia global do projeto
+- [x] Fase 4.10 — fluxo configurável: etapas visíveis, auto-aceite, fila por chegada e volta de status
+- [x] Fase 4.11 — pedido lançado pelo painel: delivery, mesa e balcão, com edição depois
+- [x] Fase 4.12 — balcão com link exclusivo, código de 6 caracteres e rotação ao gerar novo
+- [x] Fase 4.13 — Configurações com endereço, redes sociais e horários no rodapé do cardápio
+- [x] Fase 4.14 — landing de self-service e cardápio público no formato da referência
+- [x] Fase 4.15 — carrossel de banners, aviso da loja e busca/período/paginação no histórico
+- [x] Fase 4.16 — sino, som e popup de pedido novo, inclusive com a aba em segundo plano
+- [x] Fase 4.17 — push no aparelho: inscrição por loja, chave VAPID no banco e teste na tela
 
 ### Em andamento
-- (nada — próxima tela a definir com o Jesse)
+- (nada — próxima feature a definir com o Jesse)
 
 ### Próximos passos
 - [ ] Fase 5 — seed de demonstração, README final e revisão
-- [x] Commit do trabalho acumulado (Pedidos + acompanhamento ao vivo + Horários + Meus pedidos)
+- [ ] Definir com o Jesse a próxima feature (o guia e os docs já estão em dia até 02/12/2026)
 
 ---
 
@@ -358,6 +409,8 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - ❌ Quebrar a regra do `lojaId` — é o que sustenta o multi-loja.
 - ❌ Reescrever arquivo inteiro para mudar 3 linhas.
 - ❌ Transformar protótipo em real sem o Jesse autorizar.
+- ❌ Reprecificar item que já está no pedido ao editar quantidade.
+- ❌ Fazer o push ser o único aviso de pedido novo.
 
 ---
 
@@ -365,10 +418,12 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 
 1. **Ler este arquivo e o doc da área** antes de mexer (`docs/modelo-de-dados.md` para banco,
    `docs/rotas-api.md` para API).
-2. **Uma fase por vez.** Não adiantar trabalho da fase seguinte sem o Jesse pedir.
+2. **Uma feature por vez.** Não adiantar trabalho da próxima sem o Jesse pedir.
 3. **Atualizar o checklist (seção 10)** ao terminar algo — é o que evita alucinação na próxima sessão.
 4. **Registrar decisão nova** em `docs/decisoes.md` e na seção 9.
-5. **Manter este arquivo abaixo de 200 linhas.** Detalhe vai para `docs/`.
+5. **Manter este guia como contrato, não como manual**: contexto, histórico e exemplos vivem
+   em `docs/`. Se uma seção começar a repetir um doc, corte daqui em vez de deixar os dois
+   crescerem.
 6. **Avisar quando algo do plano não fizer mais sentido** — sugerir, não executar sozinho.
 
 ---
@@ -379,8 +434,13 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - **Slug** — apelido da loja na URL (`/pizzaria-do-ze`).
 - **Superadmin** — você. Cria lojas e enxerga tudo.
 - **JWT** — token que prova que o usuário está logado. Vai no header `Authorization`.
-- **Kanban** — colunas de pedidos que se movem entre status.
+- **Quadro** — a tela de pedidos por etapa (o antigo "kanban").
 - **Polling** — o navegador pergunta de tempos em tempos se algo mudou. É o que substitui o
   Socket.io em produção: a Vercel não mantém conexão aberta entre acessos.
 - **Serverless** — o código só roda quando chega uma requisição; não existe processo ligado
   esperando. É assim que a API funciona na Vercel.
+- **PWA** — o site instalável no celular, com ícone e tela própria (`manifest.webmanifest`).
+- **Push / VAPID** — aviso que chega no aparelho mesmo com o painel fechado. As chaves VAPID
+  identificam a API para o serviço de push do navegador.
+- **Balcão** — retirada na loja. Pode ser liberado para todo mundo (`cliente`), só por link
+  (`link`) ou desligado (`off`).

@@ -255,3 +255,158 @@ a aparecer sempre na lista (antes sumia na virada do dia), os `marcos` dão o te
 etapa e `/pedidos/estatisticas` alimenta o painel. No toque não existe arrastar — lá quem manda é
 o botão do cartão.
 
+---
+
+## 022 — Tempos por loja, marcos por etapa e contadores (06/11/2026)
+
+**Contexto:** o contador único de "idade do pedido" não dizia onde o atendimento estava travando,
+e cada loja tem um ritmo (pizzaria não é hamburgueria).
+**Decisão:** `Loja.tempos` guarda o alvo de cada etapa (`aceitar`, `preparar`, `pronto`, `entregar`,
+1 a 240 minutos, padrão `5/5/30/10`); `Pedido.marcos` grava quando o pedido entrou em cada etapa;
+o cartão mostra dois contadores — idade total e tempo na etapa atual.
+**Consequência:** o alerta é por etapa e o dashboard ganha tempo médio. Pedido antigo, sem marcos,
+cai no `atualizadoEm` — não quebra.
+
+---
+
+## 023 — Sino, som e a tela Configurações (06/11/2026)
+
+**Contexto:** pedido novo podia passar despercebido com o painel em outra aba, e não havia onde
+ajustar som, tempos e regras da loja.
+**Decisão:** o sino toca três vezes a cada 5s enquanto houver pedido novo, com botão de som que
+avisa na tela ao ligar/desligar; Configurações nasce como tela própria.
+**Consequência:** navegador exige interação para liberar áudio — por isso o botão é explícito.
+O painel nunca depende só do som: contador e cartão continuam visíveis.
+
+---
+
+## 024 — Cloudinary com upload assinado e tipografia própria (08/11/2026)
+
+**Contexto:** foto de celular passa de 4,5 MB (limite da Vercel) e a API secret não pode ir para o
+navegador. Ao mesmo tempo, a interface não tinha identidade tipográfica.
+**Decisão:** `POST /uploads/assinatura` só assina; o navegador envia o arquivo direto ao Cloudinary,
+em pasta por loja, com transformação por tipo (produto 900×900, logo `c_limit,w_400`, capa
+`c_limit,w_1600` para não cortar nome escrito na arte). Fontes passam a ser servidas pelo projeto:
+**Inter** (interface), **Fraunces** (títulos), **JetBrains Mono** (número/preço/tempo).
+**Consequência:** o limite da Vercel deixa de importar e a secret nunca sai do servidor. Sem as
+variáveis `CLOUDINARY_*`, a rota responde 503 e o campo de imagem fica indisponível.
+
+---
+
+## 025 — Fluxo configurável e status que pode voltar (09–10/11/2026)
+
+**Contexto:** nem toda loja usa todas as etapas, e quem atende clica cedo demais e precisa corrigir.
+**Decisão:** `Loja.fluxoPedidos.etapas` escolhe o que aparece no painel **e** no acompanhamento;
+`autoAceite` faz o pedido nascer `aceito`; o status pode voltar uma etapa, apagando os marcos das
+etapas seguintes.
+**Consequência:** o status interno não muda — só a exibição. Voltar etapa precisa limpar marcos,
+senão o contador mostra tempo que não aconteceu. Substitui em parte a decisão 021 (arrastar
+"só avança"): agora voltar é permitido, com confirmação na tela.
+
+---
+
+## 026 — Pedido lançado pelo painel (10/11/2026)
+
+**Contexto:** pedido por telefone, mesa ou balcão não passava pelo cardápio e ficava fora do sistema.
+**Decisão:** `POST /pedidos` cria `delivery`, `mesa` ou `balcao` na mesma fila, com o mesmo número
+e o mesmo histórico. Telefone é opcional, item indisponível pode ser lançado, a taxa vem do bairro
+e o auto-aceite da loja vale igual.
+**Consequência:** o painel vira ponto de entrada de verdade. Custo: a tela "Novo pedido" repete as
+regras de item/bairro do público e precisa ser mantida em sincronia.
+
+---
+
+## 027 — Pedido em andamento pode ser editado (10/11/2026)
+
+**Contexto:** um erro do cliente (nome, endereço, item) obrigava cancelar e refazer, perdendo
+número, posição na fila e histórico do atendimento.
+**Decisão:** `PATCH /pedidos/:id` edita cliente, endereço (só delivery), observação e itens. Item
+que já estava no pedido mantém o preço da compra; item novo entra com o preço de hoje. O troco
+combinado não pode ficar menor que o novo total. Finalizado ou arquivado não se edita.
+**Consequência:** corrige sem furar o histórico. O total é sempre recalculado no back e o cliente
+vê a mudança na tela de acompanhamento.
+
+---
+
+## 028 — Balcão com link exclusivo e código rotativo (12–13/11/2026)
+
+**Contexto:** algumas lojas querem retirada só para quem recebeu o link, não para qualquer visitante.
+**Decisão:** `fluxoPedidos.modoBalcao` é `cliente` (todos retiram), `link` (só com código) ou `off`.
+No modo `link`, o cardápio exige `?codigo=` de 6 caracteres; gerar um link novo rotaciona o código
+e derruba o anterior na hora.
+**Consequência:** o link antigo vira inútil de propósito — é isso que impede o vazamento de um link
+velho. O checkout esconde "retirar na loja" quando `balcaoLiberado` é falso.
+
+---
+
+## 029 — Rodapé do cardápio e horários configuráveis (13/11/2026)
+
+**Contexto:** cliente não achava endereço, redes sociais nem horário no cardápio.
+**Decisão:** `Loja` ganha `redesSociais` (até 6) e `mostrarHorarios`; o rodapé mostra endereço,
+telefone, redes e grade (quando ligado).
+**Consequência:** Configurações ganha a aba "loja" com contato e localização. Loja sem rede
+cadastrada não mostra ícone vazio.
+
+---
+
+## 030 — Landing de self-service e tipografia do cardápio público (15–16/11/2026)
+
+**Contexto:** a raiz era o cardápio de uma loja; quem chegava sem slug não entendia o produto.
+O cardápio público também precisava de personalidade própria.
+**Decisão:** `/` vira landing de self-service (campo de nome gera slug e leva ao cadastro). O
+cardápio público e a landing usam **Anton** nos títulos e **Roboto Condensed** no corpo, separados
+da tipografia do painel.
+**Consequência:** visitante novo tem caminho de cadastro. O público deixa de parecer "painel
+repintado" e ganha leitura de cardápio de balcão.
+
+---
+
+## 031 — Carrossel de capas, aviso e cardápio em uma coluna (19–20/11/2026)
+
+**Contexto:** uma capa só não contava a loja; o lojista precisava avisar "hoje não abrimos"; no
+desktop o cardápio ficava espalhado demais.
+**Decisão:** até **5 capas** no carrossel (`LIMITE_CAPAS`), com `capa` espelhando a primeira para
+loja antiga; `aviso` curto (160) em faixa no topo; cardápio em uma coluna de 1080px com header,
+busca e seções na mesma linha.
+**Consequência:** `GaleriaBanners` no painel e carrossel que respeita `prefers-reduced-motion`.
+Sem capa, o topo usa a cor da loja — nada quebra.
+
+---
+
+## 032 — Histórico com busca, período e paginação (20/11/2026)
+
+**Contexto:** a lista crescia e achar pedido antigo virava rolagem infinita; busca por nome errava
+acento e busca por telefone errava a máscara.
+**Decisão:** `GET /pedidos?tudo=1` com busca livre (nome, telefone ou número), período
+(`hoje`/`7`/`30`/`tudo`), paginação (30 por página, máx. 100) e `total`. A busca normaliza acento
+e ignora a máscara do telefone.
+**Consequência:** o quadro continua recebendo o dia inteiro de uma vez (até 200) e o histórico
+pagina. `hoje=1` também traz pedido em aberto de ontem — senão ele sumiria para sempre.
+
+---
+
+## 033 — Configurações e Pedidos como grupos na lateral (23–28/11/2026)
+
+**Contexto:** a lateral crescia e a tela de horários ficava escondida; no celular o sino não
+tocava com a aba em segundo plano.
+**Decisão:** Configurações vira grupo com subrotas reais (`/atendimento`, `/horarios`, `/loja`) e
+Pedidos vira grupo (`/gerenciar`, `/todos`). Endereços antigos redirecionam. O sino continua
+tocando com a aba oculta e depois de recarregar, e o popup de pedido novo aparece também no
+celular.
+**Consequência:** F5 mantém a aba aberta e o link é compartilhável. Áudio depende de ativação do
+usuário — o painel avisa e oferece o botão de som.
+
+---
+
+## 034 — Push no aparelho, via PWA (02/12/2026)
+
+**Contexto:** sino e popup só alcançam a aba aberta; com o celular bloqueado ou o painel fechado,
+pedido novo não avisava ninguém.
+**Decisão:** Web Push com PWA. O painel pede permissão, inscreve o aparelho em `/push/inscricao`
+e recebe aviso mesmo com o painel fechado. As chaves VAPID vêm do ambiente ou são geradas uma vez
+e guardadas em `Configuracao`. Inscrição morta (404/410) é apagada na hora. O envio no pedido
+público é aguardado de propósito (a função serverless pode morrer depois da resposta) e falha no
+push não derruba o pedido.
+**Consequência:** aviso confiável fora da aba, mas depende de HTTPS, PWA instalável e permissão do
+usuário. Continua sendo complemento do polling, do sino e do popup — nunca a única fonte.
+
