@@ -9,10 +9,10 @@ const itemSchema = new mongoose.Schema(
       required: true,
     },
     // Cópia do produto no momento da compra: mudar o preço depois não altera o pedido.
-    nome: { type: String, required: true, trim: true },
+    nome: { type: String, required: true, trim: true, maxlength: 120 },
     precoUnitario: { type: Number, required: true, min: 0 },
-    quantidade: { type: Number, required: true, min: 1 },
-    observacao: { type: String, default: '', trim: true },
+    quantidade: { type: Number, required: true, min: 1, max: 99 },
+    observacao: { type: String, default: '', trim: true, maxlength: 200 },
   },
   { _id: false },
 )
@@ -26,10 +26,18 @@ const pedidoSchema = new mongoose.Schema(
     },
     numero: { type: Number, required: true, min: 1 },
     cliente: {
-      nome: { type: String, required: [true, 'Informe seu nome'], trim: true },
+      nome: {
+        type: String,
+        required: [true, 'Informe seu nome'],
+        trim: true,
+        maxlength: 100,
+      },
       // Opcional: pedido lançado no balcão nem sempre tem telefone. O pedido
       // público continua exigindo (a validação dele fica no service).
-      telefone: { type: String, default: '', trim: true },
+      telefone: { type: String, default: '', trim: true, maxlength: 20 },
+      // Só dígitos, para o limite de pedidos em aberto achar o mesmo telefone
+      // mesmo que o cliente digite "(11) 99999-9999" ou "11999999999".
+      telefoneDigitos: { type: String, default: '', trim: true, maxlength: 11 },
     },
     tipo: {
       type: String,
@@ -39,24 +47,30 @@ const pedidoSchema = new mongoose.Schema(
     // Só faz sentido em pedido de mesa (lançado pelo painel).
     mesa: { type: Number, min: 1, default: null },
     endereco: {
-      rua: { type: String, default: '' },
-      numero: { type: String, default: '' },
-      complemento: { type: String, default: '' },
-      referencia: { type: String, default: '' },
+      rua: { type: String, default: '', maxlength: 150 },
+      numero: { type: String, default: '', maxlength: 20 },
+      complemento: { type: String, default: '', maxlength: 100 },
+      referencia: { type: String, default: '', maxlength: 100 },
     },
     bairroId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Bairro',
       default: null,
     },
-    bairroNome: { type: String, default: '', trim: true },
+    bairroNome: { type: String, default: '', trim: true, maxlength: 100 },
     taxaEntrega: { type: Number, default: 0, min: 0 },
     itens: {
       type: [itemSchema],
-      validate: {
-        validator: (itens) => itens.length > 0,
-        message: 'O pedido precisa de pelo menos um item',
-      },
+      validate: [
+        {
+          validator: (itens) => itens.length > 0,
+          message: 'O pedido precisa de pelo menos um item',
+        },
+        {
+          validator: (itens) => itens.length <= 30,
+          message: 'O pedido pode ter no máximo 30 itens',
+        },
+      ],
     },
     subtotal: { type: Number, required: true, min: 0 },
     total: { type: Number, required: true, min: 0 },
@@ -75,7 +89,7 @@ const pedidoSchema = new mongoose.Schema(
     },
     // Só faz sentido no dinheiro. Guardado em centavos.
     trocoPara: { type: Number, default: 0, min: 0 },
-    observacao: { type: String, default: '', trim: true },
+    observacao: { type: String, default: '', trim: true, maxlength: 500 },
     // Arquivar é etiqueta, não exclusão: o pedido sai do quadro mas continua
     // valendo para relatórios, faturamento e histórico.
     arquivado: { type: Boolean, default: false },
@@ -95,6 +109,7 @@ const pedidoSchema = new mongoose.Schema(
 
 pedidoSchema.index({ lojaId: 1, numero: 1 }, { unique: true })
 pedidoSchema.index({ lojaId: 1, status: 1, criadoEm: -1 })
+pedidoSchema.index({ lojaId: 1, 'cliente.telefoneDigitos': 1, status: 1 })
 pedidoSchema.index({ lojaId: 1, arquivado: 1, criadoEm: -1 })
 // Histórico: a lista é sempre da loja, do mais recente para o mais antigo.
 pedidoSchema.index({ lojaId: 1, criadoEm: -1 })

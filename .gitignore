@@ -13,3 +13,4 @@ npm-debug.log*
 
 # Vercel (contém ids do projeto, não versionar)
 .vercel/
+.vercel

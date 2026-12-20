@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 import { env } from './config/env.js'
 import { rotaNaoEncontrada } from './middlewares/rotaNaoEncontrada.js'
 import { tratarErro } from './middlewares/tratarErro.js'
+import { limitarRequisicoes } from './middlewares/limitarRequisicoes.js'
 import { rotasAuth } from './modules/auth/auth.routes.js'
 import { rotasLojas } from './modules/lojas/lojas.routes.js'
 import { rotasMinhaLoja } from './modules/lojas/minha-loja.routes.js'
@@ -25,8 +26,30 @@ const ESTADOS_BANCO = {
 
 export const app = express()
 
+// Na Vercel quem conecta é o proxy: sem isso o req.ip seria sempre o IP dele
+// e o limite por IP puniria todos os clientes juntos.
+app.set('trust proxy', 1)
+
 app.use(cors({ origin: env.urlFront }))
-app.use(express.json())
+
+/*
+ * Porteiro geral: um teto alto por IP. Serve para script que varre a API, não
+ * para o cliente normal. O acompanhamento do pedido consulta a cada 3s
+ * (~20 req/min), então 600/min ainda é folga para várias abas e para quem
+ * compartilha a mesma rede.
+ */
+app.use(
+  limitarRequisicoes({
+    nome: 'global',
+    pontos: 600,
+    duracao: 60,
+    bloquear: 60,
+    prefixo: 'Muitas requisições em pouco tempo.',
+  }),
+)
+
+// O corpo do pedido é pequeno: 32kb cobre com folga e evita payload gigante.
+app.use(express.json({ limit: '32kb' }))
 
 app.get('/api/saude', (req, res) => {
   res.json({

@@ -24,6 +24,10 @@ export function tratarErro(erro, req, res, next) {
     return res.status(400).json({ erro: 'Corpo da requisição inválido' })
   }
 
+  if (erro.type === 'entity.too.large') {
+    return res.status(413).json({ erro: 'O pedido é grande demais para ser enviado' })
+  }
+
   console.error(erro)
   return res.status(500).json({ erro: 'Erro interno do servidor' })
 }

@@ -423,3 +423,41 @@ fechado (`-0.022em`) — a hierarquia vem do tamanho e do peso, não de trocar d
 **Consequência:** uma família a menos no painel, 67 KB a menos de download e nenhuma serifada no
 projeto. O público continua com Anton + Roboto Condensed, que também são sans.
 
+---
+
+## 036 — Design v2: Poppins única e o novo painel do Figma (12/12/2026)
+
+**Contexto:** o painel somava quatro famílias (Inter, JetBrains Mono, Anton e Roboto Condensed)
+e uma paleta fria com roxo, enquanto o Figma apontava para outra direção: fundo quente, laranja
+e navegação por grupos. Manter as duas linguagens custava download e deixava cada tela com uma
+cara diferente.
+**Decisão:** **Poppins** (400/500/600/700, auto-hospedada em `public/fontes/`) passa a ser a
+única família do produto — painel, landing e cardápio público; Inter, JetBrains Mono, Anton e
+Roboto Condensed saem do projeto. O painel adota a paleta do Figma (`#F6F3EC` de fundo, `#EDE8DE`
+nas colunas, `#0B0B0B` de texto, `#6E6E69` de texto fraco, borda `#E3E3DF`, laranja `#F4500A` e
+`#C63E05` de destaque), raio 10–12px e lateral preta de 260px. A navegação vira Cardápio com
+submenu, Horários como item próprio, filtros de status dentro de Pedidos e "Mais" no celular.
+Cada etapa do pedido ganha cor própria (azul, roxo, laranja, verde, teal, cinza e vermelho).
+**Consequência:** uma família e uma paleta para todo o produto; o público continua com a cor da
+loja, mas herda os tokens. Telas ainda não migradas continuam funcionando pelos aliases antigos
+de `variaveis.css`. `/admin/pedidos` é a primeira tela migrada: os tipos passam a ser **Delivery /
+Retirada / Mesa** ("Retirada" é o `balcao` interno, sem migração de banco) e o quadro mostra só as
+etapas ativas, com Concluídos e Cancelados em visões separadas. O que só existe no Figma e não tem
+regra no back (pesquisa avançada, taxa editável, troca de tipo/pagamento na edição, tempo médio de
+aceite, preço promocional, destaques) fica como **"Em breve"** — desabilitado e sem endpoint novo.
+
+## Limite de requisições (16/12/2026)
+
+**Decisão:** a API passa a ter porteiros por IP (e por IP+e-mail no login) guardados no MongoDB,
+na coleção `limites_requisicao` com TTL. Na Vercel a API é serverless: contador em memória não
+valeria. O teto geral é 600 req/min por IP (o acompanhamento consulta a cada 3s); pedido público
+é 8 a cada 10 min por IP e no máximo 3 pedidos em aberto por telefone na mesma loja; login é 10
+tentativas a cada 15 min por IP+e-mail; cadastro é 3 por hora. Corpo JSON limitado a 32kb, pedido
+com até 30 itens e 200 unidades, e os campos de texto têm tamanho máximo. Passou do limite: HTTP
+429 com `Retry-After` e a mensagem em `{ erro }` que o front já exibe.
+
+**Consequência:** script deixa de conseguir encher o painel de pedidos falsos; cliente normal
+não muda de fluxo. Um atacante que troca de IP ainda esbarra no limite por telefone; se aparecer
+abuso em volume, o próximo passo é Turnstile no checkout e/ou regra de rate limit na borda da
+Vercel.
+

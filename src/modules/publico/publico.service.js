@@ -2,6 +2,7 @@ import {
   FORMAS_PAGAMENTO,
   MODOS_BALCAO,
   SITUACOES_LOJA,
+  STATUS_EM_ABERTO,
   STATUS_PEDIDO,
   TIPOS_DO_CLIENTE,
   TIPOS_PEDIDO,
@@ -22,11 +23,34 @@ function texto(valor) {
   return valor === undefined || valor === null ? '' : String(valor).trim()
 }
 
-function exigirTexto(valor, mensagem) {
+// Teto do pedido público. O carrinho real tem poucos itens; acima disso é
+// script ou engano. Também evita documento gigante no banco.
+const MAXIMO_ITENS = 30
+const MAXIMO_UNIDADES = 200
+
+// Mesmo telefone não pode manter a fila cheia de pedidos em aberto. Trocar de
+// IP não resolve para quem abusa: o telefone continua o mesmo.
+const MAXIMO_PEDIDOS_ABERTOS = 3
+
+function exigirTexto(valor, mensagem, maximo) {
   const limpo = texto(valor)
 
   if (!limpo) {
     throw new ApiError(400, mensagem)
+  }
+
+  if (maximo && limpo.length > maximo) {
+    throw new ApiError(400, `${mensagem} Use no máximo ${maximo} caracteres.`)
+  }
+
+  return limpo
+}
+
+function textoComLimite(valor, maximo, campo) {
+  const limpo = texto(valor)
+
+  if (limpo.length > maximo) {
+    throw new ApiError(400, `${campo} deve ter no máximo ${maximo} caracteres.`)
   }
 
   return limpo
@@ -179,19 +203,51 @@ export async function criarPedido(slug, dados = {}) {
     throw new ApiError(400, 'O carrinho está vazio')
   }
 
+  if (dados.itens.length > MAXIMO_ITENS) {
+    throw new ApiError(400, `O pedido pode ter no máximo ${MAXIMO_ITENS} itens`)
+  }
+
   const cliente = {
-    nome: exigirTexto(dados.cliente?.nome, 'Informe seu nome'),
-    telefone: exigirTexto(dados.cliente?.telefone, 'Informe seu telefone'),
+    nome: exigirTexto(dados.cliente?.nome, 'Informe seu nome', 100),
+    telefone: exigirTexto(dados.cliente?.telefone, 'Informe seu telefone', 20),
+  }
+
+  const telefoneDigitos = cliente.telefone.replace(/\D/g, '')
+
+  if (telefoneDigitos.length < 10 || telefoneDigitos.length > 11) {
+    throw new ApiError(400, 'Informe um telefone válido com DDD')
+  }
+
+  // Limite de negócio: mesmo que o IP mude, o telefone não pode manter vários
+  // pedidos em aberto na mesma loja. Pedido entregue/cancelado não conta.
+  const pedidosAbertos = await Pedido.countDocuments({
+    lojaId: loja._id,
+    status: { $in: STATUS_EM_ABERTO },
+    'cliente.telefoneDigitos': telefoneDigitos,
+  })
+
+  if (pedidosAbertos >= MAXIMO_PEDIDOS_ABERTOS) {
+    throw new ApiError(
+      429,
+      `Este telefone já tem ${MAXIMO_PEDIDOS_ABERTOS} pedidos em andamento nesta loja. Aguarde um deles terminar para pedir de novo.`,
+    )
   }
 
   const itens = []
   let subtotal = 0
+  let unidades = 0
 
   for (const item of dados.itens) {
     const quantidade = Number(item?.quantidade)
 
     if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 99) {
       throw new ApiError(400, 'Quantidade inválida')
+    }
+
+    unidades += quantidade
+
+    if (unidades > MAXIMO_UNIDADES) {
+      throw new ApiError(400, `O pedido pode ter no máximo ${MAXIMO_UNIDADES} unidades`)
     }
 
     const produto = await Produto.findOne({
@@ -209,7 +265,7 @@ export async function criarPedido(slug, dados = {}) {
       nome: produto.nome,
       precoUnitario: produto.preco,
       quantidade,
-      observacao: texto(item.observacao),
+      observacao: textoComLimite(item.observacao, 200, 'A observação do item'),
     })
 
     subtotal += produto.preco * quantidade
@@ -232,10 +288,10 @@ export async function criarPedido(slug, dados = {}) {
     }
 
     endereco = {
-      rua: exigirTexto(dados.endereco?.rua, 'Informe a rua'),
-      numero: exigirTexto(dados.endereco?.numero, 'Informe o número'),
-      complemento: texto(dados.endereco?.complemento),
-      referencia: texto(dados.endereco?.referencia),
+      rua: exigirTexto(dados.endereco?.rua, 'Informe a rua', 150),
+      numero: exigirTexto(dados.endereco?.numero, 'Informe o número', 20),
+      complemento: textoComLimite(dados.endereco?.complemento, 100, 'O complemento'),
+      referencia: textoComLimite(dados.endereco?.referencia, 100, 'A referência'),
     }
 
     bairroId = bairro._id
@@ -279,7 +335,7 @@ export async function criarPedido(slug, dados = {}) {
   const pedido = await Pedido.create({
     lojaId: loja._id,
     numero: lojaAntes.proximoNumero,
-    cliente,
+    cliente: { ...cliente, telefoneDigitos },
     tipo: dados.tipo,
     endereco,
     bairroId,
@@ -293,7 +349,7 @@ export async function criarPedido(slug, dados = {}) {
     marcos: autoAceite ? { aceitoEm: agora } : {},
     pagamento: dados.pagamento,
     trocoPara,
-    observacao: texto(dados.observacao),
+    observacao: textoComLimite(dados.observacao, 500, 'A observação'),
   })
 
   // Avisa o painel da loja na hora: sem isso o lojista só veria o pedido

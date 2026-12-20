@@ -364,6 +364,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 02/12/2026 | Push no aparelho (PWA) por loja, com VAPID no banco e inscrição por endpoint |
 | 02/12/2026 | `/design-system` vira a fonte visual: consultar antes de criar e registrar o padrão novo na mesma tarefa |
 | 02/12/2026 | Fora a serifada: Inter assume o h1 (peso 650); Fraunces e seu arquivo saem do projeto |
+| 16/12/2026 | Limite de requisições no Mongo (compartilhado no serverless): pedido público 8/10min por IP + 3 pedidos em aberto por telefone/loja; login 10/15min por IP+e-mail; cadastro 3/hora; teto geral 600/min; campos e pedido com tamanho máximo |
 
 ---
 

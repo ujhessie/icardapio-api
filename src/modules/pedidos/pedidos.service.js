@@ -24,6 +24,8 @@ const DIAS_DO_PERIODO = { hoje: 1, 7: 7, 30: 30 }
 
 // Mesmo teto da criação pública: 99 unidades por item já é exagero.
 const MAXIMO_POR_ITEM = 99
+const MAXIMO_ITENS = 30
+const MAXIMO_UNIDADES = 200
 
 // Pedido que já terminou pode sair da operação (arquivar/remover).
 // Pedido em andamento não: se sumir da fila, ninguém entrega.
@@ -146,11 +148,25 @@ function texto(valor) {
   return valor === undefined || valor === null ? '' : String(valor).trim()
 }
 
-function exigirTexto(valor, mensagem) {
+function exigirTexto(valor, mensagem, maximo) {
   const limpo = texto(valor)
 
   if (!limpo) {
     throw new ApiError(400, mensagem)
+  }
+
+  if (maximo && limpo.length > maximo) {
+    throw new ApiError(400, `${mensagem} Use no máximo ${maximo} caracteres.`)
+  }
+
+  return limpo
+}
+
+function textoComLimite(valor, maximo, campo) {
+  const limpo = texto(valor)
+
+  if (limpo.length > maximo) {
+    throw new ApiError(400, `${campo} deve ter no máximo ${maximo} caracteres.`)
   }
 
   return limpo
@@ -351,29 +367,55 @@ export async function editarPedido(lojaId, id, dados = {}) {
 
   if (dados.cliente) {
     if (dados.cliente.nome !== undefined) {
-      pedido.cliente.nome = exigirTexto(dados.cliente.nome, 'Informe o nome do cliente')
+      pedido.cliente.nome = exigirTexto(dados.cliente.nome, 'Informe o nome do cliente', 100)
     }
 
     if (dados.cliente.telefone !== undefined) {
-      pedido.cliente.telefone = exigirTexto(dados.cliente.telefone, 'Informe o telefone do cliente')
+      pedido.cliente.telefone = exigirTexto(dados.cliente.telefone, 'Informe o telefone do cliente', 20)
+      pedido.cliente.telefoneDigitos = pedido.cliente.telefone.replace(/\D/g, '')
     }
   }
 
   // Endereço só existe em delivery; balcão e mesa não têm para onde entregar.
   if (dados.endereco && pedido.tipo === TIPOS_PEDIDO.DELIVERY) {
-    pedido.endereco.rua = exigirTexto(dados.endereco.rua, 'Informe a rua')
-    pedido.endereco.numero = exigirTexto(dados.endereco.numero, 'Informe o número')
-    pedido.endereco.complemento = texto(dados.endereco.complemento)
-    pedido.endereco.referencia = texto(dados.endereco.referencia)
+    pedido.endereco.rua = exigirTexto(dados.endereco.rua, 'Informe a rua', 150)
+    pedido.endereco.numero = exigirTexto(dados.endereco.numero, 'Informe o número', 20)
+    pedido.endereco.complemento = textoComLimite(dados.endereco.complemento, 100, 'O complemento')
+    pedido.endereco.referencia = textoComLimite(dados.endereco.referencia, 100, 'A referência')
   }
 
   if (dados.observacao !== undefined) {
-    pedido.observacao = texto(dados.observacao)
+    pedido.observacao = textoComLimite(dados.observacao, 500, 'A observação')
+  }
+
+  // O bairro é o dono da taxa de entrega: trocar de bairro reprecifica o
+  // frete com o valor de hoje. Se o bairro continuar o mesmo, preserva a taxa
+  // que o cliente aceitou na compra (mesmo que o cadastro tenha mudado depois).
+  if (dados.bairroId !== undefined && pedido.tipo === TIPOS_PEDIDO.DELIVERY) {
+    const mesmoBairro = pedido.bairroId && String(pedido.bairroId) === String(dados.bairroId)
+
+    if (!mesmoBairro) {
+      const bairro = mongoose.isValidObjectId(dados.bairroId)
+        ? await Bairro.findOne({ _id: dados.bairroId, lojaId, ativo: true })
+        : null
+
+      if (!bairro) {
+        throw new ApiError(400, 'Escolha um bairro para entrega')
+      }
+
+      pedido.bairroId = bairro._id
+      pedido.bairroNome = bairro.nome
+      pedido.taxaEntrega = bairro.taxaEntrega
+    }
   }
 
   if (dados.itens !== undefined) {
     if (!Array.isArray(dados.itens) || dados.itens.length === 0) {
       throw new ApiError(400, 'O pedido precisa de pelo menos um item')
+    }
+
+    if (dados.itens.length > MAXIMO_ITENS) {
+      throw new ApiError(400, `O pedido pode ter no máximo ${MAXIMO_ITENS} itens`)
     }
 
     const daCompra = new Map(pedido.itens.map((item) => [String(item.produtoId), item]))
@@ -420,7 +462,7 @@ export async function editarPedido(lojaId, id, dados = {}) {
         quantidade,
         observacao:
           item.observacao !== undefined
-            ? texto(item.observacao)
+            ? textoComLimite(item.observacao, 200, 'A observação do item')
             : daCompraAnterior?.observacao || '',
       })
 
@@ -429,10 +471,13 @@ export async function editarPedido(lojaId, id, dados = {}) {
 
     pedido.itens = itens
     pedido.subtotal = arredondar(subtotal)
-    pedido.total = arredondar(subtotal + pedido.taxaEntrega)
   }
 
-  // Editar item pode derrubar o total; o troco combinado não pode ficar menor.
+  // Subtotal e taxa fecham o total: mexer em item ou bairro atualiza os dois.
+  pedido.total = arredondar(pedido.subtotal + pedido.taxaEntrega)
+
+  // Editar item ou trocar de bairro pode derrubar/levantar o total; o troco
+  // combinado não pode ficar menor.
   if (pedido.pagamento === 'dinheiro' && pedido.trocoPara > 0 && pedido.trocoPara < pedido.total) {
     throw new ApiError(400, 'O troco combinado ficou menor que o novo total do pedido')
   }
@@ -475,16 +520,23 @@ export async function criarPedidoPainel(lojaId, dados = {}) {
     throw new ApiError(400, 'Adicione pelo menos um item')
   }
 
+  if (dados.itens.length > MAXIMO_ITENS) {
+    throw new ApiError(400, `O pedido pode ter no máximo ${MAXIMO_ITENS} itens`)
+  }
+
   const cliente = {
-    nome: exigirTexto(dados.cliente?.nome, 'Informe o nome do cliente'),
+    nome: exigirTexto(dados.cliente?.nome, 'Informe o nome do cliente', 100),
     // Balcão e mesa nem sempre têm telefone. Delivery tem, mas quem atende
     // pode esquecer de perguntar — melhor não travar o pedido por isso.
-    telefone: texto(dados.cliente?.telefone),
+    telefone: textoComLimite(dados.cliente?.telefone, 20, 'O telefone'),
   }
+
+  const telefoneDigitos = cliente.telefone.replace(/\D/g, '')
 
   const itens = []
   const vistos = new Set()
   let subtotal = 0
+  let unidades = 0
 
   for (const item of dados.itens) {
     const quantidade = Number(item?.quantidade)
@@ -495,6 +547,12 @@ export async function criarPedidoPainel(lojaId, dados = {}) {
 
     if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > MAXIMO_POR_ITEM) {
       throw new ApiError(400, 'Quantidade inválida')
+    }
+
+    unidades += quantidade
+
+    if (unidades > MAXIMO_UNIDADES) {
+      throw new ApiError(400, `O pedido pode ter no máximo ${MAXIMO_UNIDADES} unidades`)
     }
 
     const produto = await Produto.findOne({ _id: item.produtoId, lojaId })
@@ -516,7 +574,7 @@ export async function criarPedidoPainel(lojaId, dados = {}) {
       nome: produto.nome,
       precoUnitario: produto.preco,
       quantidade,
-      observacao: texto(item.observacao),
+      observacao: textoComLimite(item.observacao, 200, 'A observação do item'),
     })
 
     subtotal += produto.preco * quantidade
@@ -540,10 +598,10 @@ export async function criarPedidoPainel(lojaId, dados = {}) {
     }
 
     endereco = {
-      rua: exigirTexto(dados.endereco?.rua, 'Informe a rua'),
-      numero: exigirTexto(dados.endereco?.numero, 'Informe o número'),
-      complemento: texto(dados.endereco?.complemento),
-      referencia: texto(dados.endereco?.referencia),
+      rua: exigirTexto(dados.endereco?.rua, 'Informe a rua', 150),
+      numero: exigirTexto(dados.endereco?.numero, 'Informe o número', 20),
+      complemento: textoComLimite(dados.endereco?.complemento, 100, 'O complemento'),
+      referencia: textoComLimite(dados.endereco?.referencia, 100, 'A referência'),
     }
 
     bairroId = bairro._id
@@ -597,7 +655,7 @@ export async function criarPedidoPainel(lojaId, dados = {}) {
   const pedido = await Pedido.create({
     lojaId: loja._id,
     numero: lojaAntes.proximoNumero,
-    cliente,
+    cliente: { ...cliente, telefoneDigitos },
     tipo: dados.tipo,
     mesa,
     endereco,
@@ -612,7 +670,7 @@ export async function criarPedidoPainel(lojaId, dados = {}) {
     marcos: autoAceite ? { aceitoEm: new Date() } : {},
     pagamento: dados.pagamento,
     trocoPara,
-    observacao: texto(dados.observacao),
+    observacao: textoComLimite(dados.observacao, 500, 'A observação'),
   })
 
   emitirParaLoja(lojaId, 'pedido:novo', { pedido: pedidoPublico(pedido) })
