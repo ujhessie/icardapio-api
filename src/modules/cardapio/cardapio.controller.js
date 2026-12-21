@@ -7,6 +7,8 @@ import {
   listarProdutos,
   removerCategoria,
   removerProduto,
+  reordenarCategorias,
+  reordenarProdutos,
 } from './cardapio.service.js'
 
 export async function listarCategoriasController(req, res) {
@@ -19,6 +21,10 @@ export async function criarCategoriaController(req, res) {
 
 export async function atualizarCategoriaController(req, res) {
   res.json({ categoria: await atualizarCategoria(req.usuario.lojaId, req.params.id, req.body) })
+}
+
+export async function reordenarCategoriasController(req, res) {
+  res.json({ categorias: await reordenarCategorias(req.usuario.lojaId, req.body) })
 }
 
 export async function removerCategoriaController(req, res) {
@@ -38,6 +44,10 @@ export async function criarProdutoController(req, res) {
 
 export async function atualizarProdutoController(req, res) {
   res.json({ produto: await atualizarProduto(req.usuario.lojaId, req.params.id, req.body) })
+}
+
+export async function reordenarProdutosController(req, res) {
+  res.json({ produtos: await reordenarProdutos(req.usuario.lojaId, req.body) })
 }
 
 export async function removerProdutoController(req, res) {

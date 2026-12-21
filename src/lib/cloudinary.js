@@ -24,6 +24,12 @@ const RECEITAS = {
     pasta: 'produtos',
     transformacao: 'c_fill,g_auto,w_900,h_900,q_auto:good,f_auto',
   },
+  // Capa de categoria: aparece pequena (32px) no painel e no topo da seção do
+  // cardápio público, então 400px já cobrem telas retina.
+  categoria: {
+    pasta: 'categorias',
+    transformacao: 'c_fill,g_auto,w_400,h_400,q_auto:good,f_auto',
+  },
   logo: {
     // c_limit não aumenta nem recorta: logo pequena e com fundo transparente
     // continua inteira.

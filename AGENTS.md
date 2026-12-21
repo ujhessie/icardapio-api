@@ -24,9 +24,9 @@ tarefa. O que ainda falta está na seção 10.
 | Área | Estado |
 |---|---|
 | Login, cadastro, superadmin e CRUD de lojas | real (API + banco) |
-| Cardápio (categorias, produtos, foto no Cloudinary) | real (API + banco) |
+| Cardápio v2 (categorias com descrição e capa, produtos com preço promocional e destaque, arrastar para ordenar, busca e filtros) | real (API + banco) |
 | Bairros, taxa e tempo de entrega | real (API + banco) |
-| Cardápio público (carrossel de capas, aviso, busca, modal, rodapé) | real (API + polling) |
+| Cardápio público (carrossel de capas, aviso, busca, modal, rodapé, preço promocional e destaques) | real (API + polling) |
 | Carrinho, checkout (delivery e retirada) e acompanhamento | real (API + polling de 3s) |
 | Pedidos no painel (quadro, histórico, busca, período, edição) | real (API + polling de 5s) |
 | Pedido lançado pelo painel (delivery, mesa, balcão) | real (API + banco) |
@@ -43,11 +43,12 @@ Regras da fase:
 1. **Tela nova é real.** Se algum dia precisar de protótipo, ele vive na memória da página,
    leva a etiqueta "protótipo" e não cria endpoint, model nem campo no banco. Hoje não existe
    nenhum — e transformar protótipo em real só com o Jesse mandando.
-2. **Toda tela segue o design system** (`estilos/variaveis.css`): CSS puro, destaque `#e85d04`.
-   Tipografia servida pelo próprio projeto, **sem nenhuma serifada**: **Inter** na interface e nos
-   títulos (h1 no peso 650, tracking fechado) e **JetBrains Mono** em número/preço/tempo. No
-   público (landing e cardápio), **Anton** nos títulos e **Roboto Condensed** no corpo. O painel
-   tem paleta própria (fundo frio, roxo `#6c4cf1`, raio 16px); o público usa a cor da loja.
+2. **Toda tela segue o design system** (`estilos/variaveis.css` + `estilos/painel.css`): CSS puro,
+   uma família só — **Poppins** (400/500/600/700, auto-hospedada em `public/fontes/`) — e destaque
+   laranja `#F4500A` (`#C63E05` no hover). O painel usa a paleta quente do Figma: fundo `#F6F3EC`,
+   coluna `#EDE8DE`, texto `#0B0B0B`, fraco `#6E6E69`, borda `#E3E3DF`, raio 10–12px e lateral
+   preta de 260px. O público usa a cor da loja. Navegação do painel: Cardápio com submenu,
+   Horários como item próprio, filtros de status dentro de Pedidos e "Mais" no celular.
 3. **Toda tela tem URL**, estado vazio, hover, foco visível, texto em português e funciona em 320px.
 4. **Celular é primeira classe**: painel, cardápio, checkout e acompanhamento são desenhados no
    toque primeiro, não como sobra do desktop.
@@ -189,7 +190,7 @@ icardapio-front/               ← repositório do site (React + Vite)
 ├── public/                    ← manifest, ícones e fontes
 └── src/
     ├── main.jsx, App.jsx
-    ├── estilos/               ← variaveis.css, global.css, fontes.css
+    ├── estilos/               ← variaveis.css, global.css, fontes.css, painel.css
     ├── rotas/                 ← rotas.jsx, RotaProtegida.jsx, RotaDaLoja.jsx
     ├── paginas/
     │   ├── publico/           ← landing, cardápio, checkout, acompanhar, meus pedidos, cadastro
@@ -245,8 +246,8 @@ Detalhes completos em [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
 |---|---|
 | **Loja** | nome, slug, telefone, endereco, logo, capa/capas, aviso, corPrimaria, aberta, horarios, datasEspeciais, redesSociais, mostrarHorarios, tempos, fluxoPedidos, `situacao`, proximoNumero |
 | **Usuario** | nome, email, senhaHash, papel (`superadmin` \| `dono` \| `atendente`), lojaId |
-| **Categoria** | lojaId, nome, ordem, ativa |
-| **Produto** | lojaId, categoriaId, nome, descricao, preco, imagem, disponivel, ordem |
+| **Categoria** | lojaId, nome, descricao, capa, ordem, ativa |
+| **Produto** | lojaId, categoriaId, nome, descricao, preco, precoPromocional, destaque, imagem, disponivel, ordem |
 | **Bairro** | lojaId, nome, taxaEntrega, tempoEstimado, ativo |
 | **Pedido** | lojaId, numero, cliente, tipo (`delivery` \| `balcao` \| `mesa`), mesa, endereco, bairroId, taxaEntrega, itens[], totais, status, pagamento, aceitoAutomaticamente, arquivado, marcos |
 | **Configuracao** | chave/valor único por instalação (hoje: chaves VAPID do push) |
@@ -267,7 +268,11 @@ Detalhes em [`docs/rotas-api.md`](docs/rotas-api.md). Todas começam com `/api`.
 - `POST /api/cadastro` — cadastro público (loja nasce `pendente`)
 - `/api/lojas` — CRUD de lojas (superadmin) · `/api/minha-loja` — a própria loja
 - `/api/super/resumo` — panorama do superadmin
-- `/api/cardapio` — categorias e produtos · `/api/bairros` — bairros e taxas
+- `/api/cardapio` — categorias e produtos · `/api/bairros` — bairros e taxas. No cardápio:
+  `PATCH /cardapio/categorias/ordem` (`{ ids }` com todas as categorias da loja) e
+  `PATCH /cardapio/produtos/ordem` (`{ categoriaId, ids }` com todos os produtos da categoria)
+  reordenam em lote; `PATCH /cardapio/categorias/:id` aceita `descricao` e `capa`;
+  `PATCH /cardapio/produtos/:id` aceita `precoPromocional` e `destaque`
 - `/api/pedidos` — painel: `GET /` (filtros `status`, `hoje`, `arquivados`, `busca`,
   `periodo`, `pagina`, `limite`, `tudo`), `POST /`, `GET /:id`, `PATCH /:id` (editar),
   `PATCH /:id/status`, `PATCH /:id/arquivar`, `DELETE /:id`, `GET /resumo`, `GET /estatisticas`
@@ -324,6 +329,20 @@ Detalhes em [`docs/rotas-api.md`](docs/rotas-api.md). Todas começam com `/api`.
     (mesa e balcão nem sempre têm).
 25. **Itens do pedido público precisam estar disponíveis**; no pedido do painel, item
     indisponível pode ser lançado (o lojista está montando o pedido, não vendendo do cardápio).
+26. **Preço promocional só vale quando é inteiro ≥ 0 e menor que o preço normal.** Gravar promoção
+    igual ou maior que o preço é recusado (400); se o preço normal baixar e cruzar a promoção
+    já salva, o `PATCH` só com `preco` também é recusado. O preço efetivo (`precoEfetivo`) é a
+    promoção quando válida, senão o preço normal — e é ele que o público mostra, o carrinho
+    guarda, o checkout repete e o pedido cobra. Promoção inválida no banco é ignorada no cálculo.
+27. **Destaques primeiro no cardápio público.** Produtos com `destaque: true` abrem a categoria;
+    dentro de cada grupo vale a ordem manual. O selo "Em destaque" e o preço antigo riscado são
+    só apresentação — o pedido sempre recalcula o preço no back.
+28. **Reordenar é em lote e pela lista completa.** O endpoint recebe todos os ids (categorias da
+    loja ou produtos da categoria) e grava `ordem` 1..n na sequência enviada. Lista incompleta,
+    com id repetido, de outra loja ou de outra categoria é recusada (400) — nada é gravado pela
+    metade. Produto novo nasce no fim da categoria (maior `ordem` + 1).
+29. **Categoria com produtos não pode ser excluída** (400 com `bloqueio`): o lojista precisa
+    mover ou excluir os itens antes. O front mostra o aviso com um único botão "Entendi".
 
 ---
 
@@ -365,6 +384,9 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 02/12/2026 | `/design-system` vira a fonte visual: consultar antes de criar e registrar o padrão novo na mesma tarefa |
 | 02/12/2026 | Fora a serifada: Inter assume o h1 (peso 650); Fraunces e seu arquivo saem do projeto |
 | 16/12/2026 | Limite de requisições no Mongo (compartilhado no serverless): pedido público 8/10min por IP + 3 pedidos em aberto por telefone/loja; login 10/15min por IP+e-mail; cadastro 3/hora; teto geral 600/min; campos e pedido com tamanho máximo |
+| 12/12/2026 | Design v2: Poppins única, paleta quente e navegação do Figma; `/admin/pedidos` migrado primeiro |
+| 12/12/2026 | Card de pedido fiel ao Figma: barra de ações segmentada, endereço clicável, tempo total, validação do novo pedido e cor da etapa no topo da coluna |
+| 20/12/2026 | Cardápio v2: categoria com descrição e capa, produto com preço promocional e destaque, reordenação em lote, exclusão bloqueada de categoria com itens; público mostra promoção, preço antigo e "Em destaque" |
 
 ---
 
@@ -394,13 +416,16 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - [x] Fase 4.15 — carrossel de banners, aviso da loja e busca/período/paginação no histórico
 - [x] Fase 4.16 — sino, som e popup de pedido novo, inclusive com a aba em segundo plano
 - [x] Fase 4.17 — push no aparelho: inscrição por loja, chave VAPID no banco e teste na tela
+- [x] Fase 4.18 — design v2: Poppins única, tokens do Figma, casca nova e `/admin/pedidos` migrado
+- [x] Fase 4.19 — card de pedido fiel ao Figma: barra segmentada, endereço clicável, tempo total, validação do novo pedido e cor da etapa no topo da coluna
+- [x] Fase 4.20 — cardápio v2: tela de Cardápio do Figma (busca, status, chips, lista agrupada, modais de produto e categoria, exclusão sem `confirm`), preço promocional, destaque, capa/descrição de categoria, reordenação em lote e reflexo no cardápio público
 
 ### Em andamento
 - (nada — próxima feature a definir com o Jesse)
 
 ### Próximos passos
 - [ ] Fase 5 — seed de demonstração, README final e revisão
-- [ ] Definir com o Jesse a próxima feature (o guia e os docs já estão em dia até 02/12/2026)
+- [ ] Definir com o Jesse a próxima feature (o guia e os docs já estão em dia até 20/12/2026)
 
 ---
 

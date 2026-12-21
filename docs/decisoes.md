@@ -461,3 +461,41 @@ não muda de fluxo. Um atacante que troca de IP ainda esbarra no limite por tele
 abuso em volume, o próximo passo é Turnstile no checkout e/ou regra de rate limit na borda da
 Vercel.
 
+---
+
+## 039 — Cardápio v2: promoção, destaque, capa de categoria e reordenação (20/12/2026)
+
+**Contexto:** a tela `/admin/cardapio` ainda era a lista simples da fase 2, enquanto o Figma v2
+desenha um gerenciador de cardápio com busca, status segmentado, chips por categoria com
+"Destaques", lista agrupada, modais de produto e categoria e menu "…". Ao mesmo tempo, preço
+promocional, destaque, descrição e capa de categoria estavam listados como "Em breve" porque
+não existiam no back.
+**Decisão:** no back, `Categoria` ganha `descricao` e `capa`; `Produto` ganha `precoPromocional`
+(opcional, em centavos, inteiro ≥ 0 e **menor** que `preco` — validado também quando só o
+`preco` muda) e `destaque` (booleano). Dois endpoints novos reordenam em lote:
+`PATCH /api/cardapio/categorias/ordem` (`{ ids }` com todas as categorias da loja) e
+`PATCH /api/cardapio/produtos/ordem` (`{ categoriaId, ids }` com todos os produtos da
+categoria); a lista precisa ser exatamente a do banco, senão 400 sem gravar nada. Excluir
+categoria com produtos continua bloqueado (400 com `bloqueio`). O cardápio público
+(`GET /api/publico/:slug`) expõe os campos novos, põe os destaques primeiro dentro da
+categoria e, no lugar de cobrar `preco`, cobra `precoEfetivo(produto)` = `precoPromocional ??
+preco` (promoção inválida é ignorada) — a mesma regra vale para carrinho, checkout, "repetir
+pedido" e pedido lançado pelo painel. O upload assinado ganha o tipo `categoria` (pasta
+`categorias`, recorte 400×400). No front, `Cardapio.jsx` + `Cardapio.css` são reescritos com
+design próprio v2: busca, status Todos/Disponíveis/Indisponíveis, chips (Todos, categorias,
+Destaques, Nova categoria), lista agrupada (linha no desktop, cartão de duas colunas no tablet,
+cartão no celular), interruptor otimista, arrastar só em ponteiro fino e "Mover para cima/baixo"
+no menu "…" para toque/teclado; modais usam `<dialog>` nativo (`.painel-modal`) e a exclusão usa
+um diálogo próprio — nunca `window.confirm`. O submenu Cardápio passa a ser Itens, Adicionais
+(em breve) e Destaques; `/admin/cardapio/categorias` redireciona para `/itens` e os filtros
+vivem em query string (`busca`, `status`, `categoria`). O cardápio público mostra o preço
+promocional com o preço antigo riscado e o selo "Em destaque".
+**Consequência:** os "Em breve" de preço promocional e destaques deixam de existir; a tela de
+Pedidos também passa a usar o preço efetivo ao lançar e editar itens. Produtos sem os campos
+novos continuam válidos (promoção nula, destaque falso) e categorias antigas seguem sem capa.
+Nada muda para telas legadas: `Cardapio.jsx` não importa mais `Painel.css`. Reordenação parcial
+é sempre recusada para não deixar metade da fila trocada. No celular, o cartão do produto é
+compacto: foto 88px à esquerda; nome, preço e interruptor (com o status) no meio; editar e "…"
+numa coluna fixa na lateral direita do cartão, centralizada na altura (o cartão fica com
+~114px de altura e a foto ocupa a altura toda).
+

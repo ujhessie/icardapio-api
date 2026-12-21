@@ -8,6 +8,7 @@ import {
 } from '../../config/constantes.js'
 import { ApiError } from '../../lib/ApiError.js'
 import { pedidoPublico } from '../../lib/pedidoPublico.js'
+import { precoEfetivo } from '../../lib/preco.js'
 import { emitirParaLoja, emitirParaPedido } from '../../lib/socket.js'
 import { Bairro } from '../../models/Bairro.js'
 import { Loja } from '../../models/Loja.js'
@@ -453,7 +454,7 @@ export async function editarPedido(lojaId, id, dados = {}) {
       // Item que já estava no pedido guarda o preço da compra: corrigir a
       // quantidade não pode reprecificar o que o cliente já viu e aceitou.
       const daCompraAnterior = daCompra.get(chave)
-      const preco = daCompraAnterior?.precoUnitario ?? produto.preco
+      const preco = daCompraAnterior?.precoUnitario ?? precoEfetivo(produto)
 
       itens.push({
         produtoId: produto._id,
@@ -569,15 +570,17 @@ export async function criarPedidoPainel(lojaId, dados = {}) {
 
     vistos.add(chave)
 
+    const precoUnitario = precoEfetivo(produto)
+
     itens.push({
       produtoId: produto._id,
       nome: produto.nome,
-      precoUnitario: produto.preco,
+      precoUnitario,
       quantidade,
       observacao: textoComLimite(item.observacao, 200, 'A observação do item'),
     })
 
-    subtotal += produto.preco * quantidade
+    subtotal += precoUnitario * quantidade
   }
 
   let endereco = { rua: '', numero: '', complemento: '', referencia: '' }

@@ -83,9 +83,11 @@ o endereço anterior não abre mais o balcão.
 | Campo | Tipo | Regra |
 |---|---|---|
 | `lojaId` | ObjectId | obrigatório, ref `Loja` |
-| `nome` | String | ex.: "Pizzas", "Bebidas" |
-| `ordem` | Number | posição no cardápio |
-| `ativa` | Boolean | padrão `true` |
+| `nome` | String | ex.: "Pizzas", "Bebidas" (até 80 caracteres) |
+| `descricao` | String | texto curto de apoio, opcional (até 160 caracteres) |
+| `capa` | String | URL da imagem de capa no Cloudinary, opcional |
+| `ordem` | Number | posição no cardápio (1..n) |
+| `ativa` | Boolean | padrão `true`; `false` esconde do cardápio público |
 
 **Índices:** `{ lojaId, ordem }`.
 
@@ -97,12 +99,14 @@ o endereço anterior não abre mais o balcão.
 |---|---|---|
 | `lojaId` | ObjectId | obrigatório |
 | `categoriaId` | ObjectId | obrigatório, ref `Categoria` |
-| `nome` | String | obrigatório |
-| `descricao` | String | opcional |
+| `nome` | String | obrigatório (até 80 caracteres) |
+| `descricao` | String | opcional (até 300 caracteres) |
 | `preco` | Number | **em centavos** |
+| `precoPromocional` | Number \| null | **em centavos**; opcional, precisa ser inteiro ≥ 0 e menor que `preco` |
 | `imagem` | String | URL no Cloudinary, opcional |
 | `disponivel` | Boolean | padrão `true` (some do cardápio quando `false`) |
-| `ordem` | Number | posição dentro da categoria |
+| `destaque` | Boolean | padrão `false`; sai primeiro no cardápio público e ganha selo |
+| `ordem` | Number | posição dentro da categoria (1..n) |
 
 **Índices:** `{ lojaId, categoriaId, ordem }`, `{ lojaId, disponivel }`.
 

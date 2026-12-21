@@ -68,15 +68,25 @@ não entra aqui — é do superadmin.
 | Método | Rota | Acesso | Descrição |
 |---|---|---|---|
 | GET | `/cardapio/categorias` | loja | Lista categorias |
-| POST | `/cardapio/categorias` | loja | Cria categoria |
-| PATCH | `/cardapio/categorias/:id` | loja | Edita nome, ordem, ativa |
+| POST | `/cardapio/categorias` | loja | Cria categoria (`nome`, `descricao`, `capa`) |
+| PATCH | `/cardapio/categorias/ordem` | loja | Reordena categorias: `{ ids: [...] }` com todas as categorias da loja |
+| PATCH | `/cardapio/categorias/:id` | loja | Edita `nome`, `descricao`, `capa`, `ordem`, `ativa` |
 | DELETE | `/cardapio/categorias/:id` | loja | Remove (bloqueia se tiver produtos) |
 | GET | `/cardapio/produtos` | loja | Lista produtos (filtro `?categoriaId=`) |
-| POST | `/cardapio/produtos` | loja | Cria produto |
-| PATCH | `/cardapio/produtos/:id` | loja | Edita produto |
+| POST | `/cardapio/produtos` | loja | Cria produto (`nome`, `descricao`, `preco`, `precoPromocional`, `imagem`, `disponivel`, `destaque`, `categoriaId`) |
+| PATCH | `/cardapio/produtos/ordem` | loja | Reordena produtos da categoria: `{ categoriaId, ids: [...] }` |
+| PATCH | `/cardapio/produtos/:id` | loja | Edita produto (campos parciais) |
 | DELETE | `/cardapio/produtos/:id` | loja | Remove produto |
 
-`preco` vai em centavos. Categoria de outra loja → 404.
+`preco` e `precoPromocional` vão em centavos. `precoPromocional` é opcional: `null` ou `''`
+limpa a promoção; quando informado precisa ser inteiro ≥ 0 e **menor** que `preco` (a regra
+também vale ao diminuir só o `preco` de um produto que já está em promoção). `destaque` é
+booleano. Categoria de outra loja → 404.
+
+**Ordem:** os dois `PATCH .../ordem` gravam `ordem` 1..n na sequência enviada e devolvem a
+lista atualizada (`{ categorias }` / `{ produtos }`). A lista precisa conter exatamente os
+itens da loja (ou da categoria) — se faltar ou sobrar id, respondem 400 pedindo para
+recarregar. IDs de outra loja nunca são alterados.
 
 ---
 
@@ -170,6 +180,12 @@ O `:slug` identifica a loja. O `?codigo=` libera o balcão quando a loja usa o m
 O front recalcula com a mesma regra enquanto a página está aberta; quem decide de verdade
 é o back.
 
+**Categorias e produtos no cardápio público:** cada categoria traz `descricao` e `capa`
+(além de `_id`, `nome`, `produtos`); categoria sem produto disponível continua de fora.
+Cada produto traz `preco`, `precoPromocional` (número em centavos ou `null`) e `destaque`
+(booleano). Produtos em destaque vêm primeiro dentro da categoria; os demais seguem a
+ordem manual. Promoção só é exposta quando é menor que `preco`.
+
 **Corpo do POST de pedido:**
 
 ```json
@@ -198,6 +214,8 @@ O front recalcula com a mesma regra enquanto a página está aberta; quem decide
   pedido é o segredo (o mesmo do link de acompanhamento).
 - Produto e bairro são buscados **na loja do slug** — id de outra loja → 400.
 - `preco`, `taxaEntrega` e `total` enviados pelo front são **ignorados**: o back recalcula do banco.
+- Item em promoção é cobrado por `precoPromocional` (quando menor que `preco`), tanto no pedido
+  público quanto no pedido lançado pelo painel.
 - O pedido guarda cópia de `nome` e `precoUnitario` de cada item (preço congelado).
 - `trocoPara` só vale no dinheiro e, se informado, precisa ser ≥ total.
 - Auto-aceite ligado faz o pedido nascer `aceito`, com `aceitoAutomaticamente` e o marco.
@@ -214,7 +232,7 @@ O front recalcula com a mesma regra enquanto a página está aberta; quem decide
 |---|---|---|---|
 | POST | `/uploads/assinatura` | loja | `{ tipo }` → pacote para enviar **uma** imagem direto ao Cloudinary |
 
-`tipo` ∈ `produto`, `logo`, `capa`. A resposta traz `cloudName`, `apiKey`, `timestamp`,
+`tipo` ∈ `produto`, `categoria`, `logo`, `capa`. A resposta traz `cloudName`, `apiKey`, `timestamp`,
 `folder`, `transformation`, `signature` e `enviarPara`.
 
 **A API nunca recebe o arquivo.** Ela só assina; o navegador envia para o Cloudinary e guarda

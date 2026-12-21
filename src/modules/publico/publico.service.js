@@ -11,6 +11,7 @@ import mongoose from 'mongoose'
 import { ApiError } from '../../lib/ApiError.js'
 import { statusDaLoja } from '../../lib/horario.js'
 import { pedidoPublico } from '../../lib/pedidoPublico.js'
+import { precoEfetivo } from '../../lib/preco.js'
 import { enviarParaLoja } from '../../lib/push.js'
 import { emitirParaLoja } from '../../lib/socket.js'
 import { Bairro } from '../../models/Bairro.js'
@@ -104,7 +105,12 @@ export async function montarCardapio(slug, codigoBalcao) {
 
   const [categorias, produtos, bairros] = await Promise.all([
     Categoria.find({ lojaId: loja._id, ativa: true }).sort({ ordem: 1, nome: 1 }),
-    Produto.find({ lojaId: loja._id, disponivel: true }).sort({ ordem: 1, nome: 1 }),
+    // Destaque primeiro; dentro de cada grupo vale a ordem manual do painel.
+    Produto.find({ lojaId: loja._id, disponivel: true }).sort({
+      destaque: -1,
+      ordem: 1,
+      nome: 1,
+    }),
     Bairro.find({ lojaId: loja._id, ativo: true }).sort({ nome: 1 }),
   ])
 
@@ -146,15 +152,28 @@ export async function montarCardapio(slug, codigoBalcao) {
       .map((categoria) => ({
         _id: categoria._id,
         nome: categoria.nome,
+        descricao: categoria.descricao || '',
+        capa: categoria.capa || '',
         produtos: produtos
           .filter((produto) => String(produto.categoriaId) === String(categoria._id))
-          .map((produto) => ({
-            _id: produto._id,
-            nome: produto.nome,
-            descricao: produto.descricao,
-            preco: produto.preco,
-            imagem: produto.imagem,
-          })),
+          .map((produto) => {
+            // Promoção só vale quando é de fato menor que o preço normal.
+            const promocional =
+              Number.isInteger(produto.precoPromocional) &&
+              produto.precoPromocional < produto.preco
+                ? produto.precoPromocional
+                : null
+
+            return {
+              _id: produto._id,
+              nome: produto.nome,
+              descricao: produto.descricao,
+              preco: produto.preco,
+              precoPromocional: promocional,
+              destaque: produto.destaque === true,
+              imagem: produto.imagem,
+            }
+          }),
       }))
       .filter((categoria) => categoria.produtos.length > 0),
     bairros: bairros.map((bairro) => ({
@@ -260,15 +279,17 @@ export async function criarPedido(slug, dados = {}) {
       throw new ApiError(400, 'Um dos produtos não está mais disponível. Atualize o cardápio.')
     }
 
+    const precoUnitario = precoEfetivo(produto)
+
     itens.push({
       produtoId: produto._id,
       nome: produto.nome,
-      precoUnitario: produto.preco,
+      precoUnitario,
       quantidade,
       observacao: textoComLimite(item.observacao, 200, 'A observação do item'),
     })
 
-    subtotal += produto.preco * quantidade
+    subtotal += precoUnitario * quantidade
   }
 
   let endereco = { rua: '', numero: '', complemento: '', referencia: '' }

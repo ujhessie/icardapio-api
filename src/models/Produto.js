@@ -24,8 +24,13 @@ const produtoSchema = new mongoose.Schema(
       required: [true, 'Informe o preço'],
       min: [0, 'O preço não pode ser negativo'],
     },
+    // Preço em promoção, também em centavos. `null` = sem promoção. Quando
+    // existe, precisa ser menor que `preco` (validado no service).
+    precoPromocional: { type: Number, default: null },
     imagem: { type: String, default: '' },
     disponivel: { type: Boolean, default: true },
+    // Destaque sai primeiro no cardápio público e ganha selo no painel.
+    destaque: { type: Boolean, default: false },
     ordem: { type: Number, default: 0 },
   },
   { timestamps: { createdAt: 'criadoEm', updatedAt: 'atualizadoEm' } },

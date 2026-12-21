@@ -12,6 +12,10 @@ const categoriaSchema = new mongoose.Schema(
       required: [true, 'O nome da categoria é obrigatório'],
       trim: true,
     },
+    // Texto curto de apoio e imagem de capa (32px no painel, topo da seção no
+    // cardápio público). Os dois são opcionais.
+    descricao: { type: String, default: '', trim: true },
+    capa: { type: String, default: '' },
     ordem: { type: Number, default: 0 },
     ativa: { type: Boolean, default: true },
   },
