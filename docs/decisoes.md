@@ -486,8 +486,9 @@ design próprio v2: busca, status Todos/Disponíveis/Indisponíveis, chips (Todo
 Destaques, Nova categoria), lista agrupada (linha no desktop, cartão de duas colunas no tablet,
 cartão no celular), interruptor otimista, arrastar só em ponteiro fino e "Mover para cima/baixo"
 no menu "…" para toque/teclado; modais usam `<dialog>` nativo (`.painel-modal`) e a exclusão usa
-um diálogo próprio — nunca `window.confirm`. O submenu Cardápio passa a ser Itens, Adicionais
-(em breve) e Destaques; `/admin/cardapio/categorias` redireciona para `/itens` e os filtros
+um diálogo próprio — nunca `window.confirm`. O submenu Cardápio na lateral fica só com Produtos e
+Adicionais desabilitado (selo "em breve", sem clique); Destaques vive apenas no chip da tela de
+Produtos; `/admin/cardapio/categorias` redireciona para `/itens` e os filtros
 vivem em query string (`busca`, `status`, `categoria`). O cardápio público mostra o preço
 promocional com o preço antigo riscado e o selo "Em destaque".
 **Consequência:** os "Em breve" de preço promocional e destaques deixam de existir; a tela de
