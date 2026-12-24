@@ -5,6 +5,7 @@ import { criptografarSenha } from '../../lib/senha.js'
 import { gerarSlug } from '../../lib/slug.js'
 import {
   FLUXO_PADRAO,
+  FORMAS_PAGAMENTO,
   LIMITE_CAPAS,
   LIMITE_REDES,
   MODOS_BALCAO,
@@ -37,6 +38,7 @@ const CAMPOS_EDITAVEIS = [
   'mostrarHorarios',
   'tempos',
   'fluxoPedidos',
+  'formasPagamento',
 ]
 
 /*
@@ -130,6 +132,33 @@ function normalizarFluxo(dados, atuais) {
   }
 
   return resultado
+}
+
+/*
+ * Formas de pagamento aceitas no cardápio.
+ *
+ * Guarda só as ligadas, na ordem do sistema. Pelo menos uma fica de pé: loja
+ * sem nenhuma forma deixaria o cliente montar o carrinho e travar no checkout.
+ * Valor desconhecido é erro de quem chamou — não some em silêncio.
+ */
+function normalizarFormasPagamento(lista) {
+  if (!Array.isArray(lista)) {
+    throw new ApiError(400, 'Lista de formas de pagamento inválida')
+  }
+
+  const invalida = lista.find((forma) => !FORMAS_PAGAMENTO.includes(forma))
+
+  if (invalida) {
+    throw new ApiError(400, `Forma de pagamento inválida: "${invalida}"`)
+  }
+
+  const formas = FORMAS_PAGAMENTO.filter((forma) => lista.includes(forma))
+
+  if (formas.length === 0) {
+    throw new ApiError(400, 'Deixe pelo menos uma forma de pagamento ligada')
+  }
+
+  return formas
 }
 
 /*
@@ -401,6 +430,8 @@ function aplicarCampos(loja, dados) {
       loja.capa = loja.capas[0] || ''
     } else if (campo === 'mostrarHorarios') {
       loja.mostrarHorarios = normalizarBooleano(dados.mostrarHorarios)
+    } else if (campo === 'formasPagamento') {
+      loja.formasPagamento = normalizarFormasPagamento(dados.formasPagamento)
     } else {
       loja[campo] = dados[campo]
     }

@@ -34,7 +34,15 @@ export async function criarBairro(lojaId, dados) {
     throw new ApiError(409, `Já existe um bairro chamado "${nome}" nesta loja`)
   }
 
-  return Bairro.create({ lojaId, nome, taxaEntrega, tempoEstimado })
+  return Bairro.create({
+    lojaId,
+    nome,
+    taxaEntrega,
+    tempoEstimado,
+    // O formulário de novo bairro permite cadastrar já como não atendido;
+    // sem isso o schema aplicava o padrão `true` e ignorava a escolha.
+    ativo: dados.ativo === undefined ? true : Boolean(dados.ativo),
+  })
 }
 
 export async function atualizarBairro(lojaId, id, dados) {

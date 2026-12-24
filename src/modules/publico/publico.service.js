@@ -100,6 +100,16 @@ function balcaoLiberado(loja, codigo) {
   return Boolean(esperado) && esperado === enviado
 }
 
+// Quais formas de pagamento a loja aceita hoje. Loja antiga (campo vazio ou
+// ausente) aceita todas — é o comportamento que já valia antes do ajuste.
+function formasPagamentoDaLoja(loja) {
+  const salvas = Array.isArray(loja.formasPagamento)
+    ? loja.formasPagamento.filter((forma) => FORMAS_PAGAMENTO.includes(forma))
+    : []
+
+  return salvas.length > 0 ? salvas : [...FORMAS_PAGAMENTO]
+}
+
 export async function montarCardapio(slug, codigoBalcao) {
   const loja = await buscarLojaAtiva(slug)
 
@@ -146,6 +156,8 @@ export async function montarCardapio(slug, codigoBalcao) {
       // A tela de acompanhamento desenha os mesmos passos que o painel: se a
       // loja esconde uma etapa, o cliente não vê essa etapa.
       fluxoPedidos: loja.fluxoPedidos,
+      // O checkout só oferece estas formas de pagamento.
+      formasPagamento: formasPagamentoDaLoja(loja),
     },
     // Categoria sem produto disponível não aparece no cardápio.
     categorias: categorias
@@ -216,6 +228,11 @@ export async function criarPedido(slug, dados = {}) {
 
   if (!FORMAS_PAGAMENTO.includes(dados.pagamento)) {
     throw new ApiError(400, 'Forma de pagamento inválida')
+  }
+
+  // A loja pode ter desligado esta forma depois que o cliente abriu o cardápio.
+  if (!formasPagamentoDaLoja(loja).includes(dados.pagamento)) {
+    throw new ApiError(400, 'Esta forma de pagamento não está disponível no cardápio')
   }
 
   if (!Array.isArray(dados.itens) || dados.itens.length === 0) {

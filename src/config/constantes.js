@@ -81,7 +81,10 @@ export const SITUACOES_LOJA = {
   SUSPENSA: 'suspensa',
 }
 
-export const FORMAS_PAGAMENTO = ['dinheiro', 'pix', 'cartao']
+// Formas de pagamento que o lojista pode ligar/desligar no checkout.
+// Guarda a ordem em que aparecem na tela. Loja antiga (sem o campo gravado)
+// aceita todas — o padrão mora no schema e no serviço.
+export const FORMAS_PAGAMENTO = ['pix', 'cartao', 'dinheiro']
 
 // Tempo alvo de cada etapa do atendimento, em minutos. É só o padrão: cada
 // loja ajusta o seu em Configurações.

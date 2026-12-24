@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import {
   FLUXO_PADRAO,
+  FORMAS_PAGAMENTO,
   MODOS_BALCAO,
   ORDEM_STATUS,
   SITUACOES_LOJA,
@@ -132,6 +133,13 @@ const lojaSchema = new mongoose.Schema(
     tempos: { type: temposSchema, default: () => ({ ...TEMPOS_PADRAO }) },
     // Quais etapas a loja mostra, se aceita pedido sozinho e como é o balcão.
     fluxoPedidos: { type: fluxoPedidosSchema, default: () => ({}) },
+    // Formas que o cliente pode escolher no checkout. Loja antiga (sem o campo)
+    // aceita as três; loja nova já nasce com todas ligadas.
+    formasPagamento: {
+      type: [String],
+      enum: FORMAS_PAGAMENTO,
+      default: () => [...FORMAS_PAGAMENTO],
+    },
     // pendente = aguardando aprovação | ativa = liberada | suspensa = bloqueada
     situacao: {
       type: String,

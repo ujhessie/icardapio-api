@@ -500,3 +500,58 @@ compacto: foto 88px à esquerda; nome, preço e interruptor (com o status) no me
 numa coluna fixa na lateral direita do cartão, centralizada na altura (o cartão fica com
 ~114px de altura e a foto ocupa a altura toda).
 
+---
+
+## 040 — Configurações v2: Funcionamento, Entrega e Loja (24/12/2026)
+
+**Contexto:** a tela de Configurações ainda era um formulário único de horários e dados da loja,
+enquanto o Figma v2 (`19 · Configurações — admin`) divide a tela em três abas — Funcionamento,
+Entrega e Loja — com abas no tablet/celular, rascunho por aba, pausa imediata e edição de bairros
+fora do rascunho. Alguns campos do formulário antigo (tempos de atendimento, retirada no balcão,
+datas especiais e alerta sonoro) não existem mais no desenho novo.
+
+**Decisão:** no back, `Loja` ganha `formasPagamento` (enum `['pix', 'cartao', 'dinheiro']`,
+padrão as três, pelo menos uma obrigatória — lista vazia/inválida ou valor desconhecido devolve
+400); o campo entra em `CAMPOS_EDITAVEIS`, na normalização de `lojas.service.js`, no payload
+público (`GET /api/publico/:slug`) e passa a valer no pedido público: `POST /api/publico/:slug/pedidos`
+recusa com 400 forma de pagamento que a loja desligou. O pedido lançado pelo painel continua
+aceitando as três. `criarBairro` passa a respeitar `ativo` enviado no corpo (antes o schema
+aplicava `true` e ignorava o "Atendido" desmarcado). Os campos fora do Figma (tempos de
+atendimento, `fluxoPedidos.modoBalcao`/`codigoBalcao`, `datasEspeciais`, som) continuam no banco
+e na API sem migração; apenas somem da tela, e os valores gravados seguem valendo. No front, as
+rotas viram `/admin/configuracoes/funcionamento`, `/entrega` e `/loja`; `/admin/configuracoes`,
+`/atendimento`, `/horarios` e `/admin/horarios` redirecionam para Funcionamento, e `/delivery` e
+`/admin/delivery` para Entrega. O submenu lateral de Configurações tem os três itens e só aparece
+na própria seção (como o de Cardápio); o pai fica laranja com o filho ativo; no celular,
+Configurações vive no menu "Mais" (que fica laranja quando a rota é de Configurações). O
+cabeçalho de Funcionamento e Loja ganha "Descartar" e "Salvar alterações", com rascunho por aba
+(isolados entre si); Funcionamento e Loja salvam pelo botão do topo, "Descartar" restaura o último
+estado salvo da aba ativa, e o interruptor "Aceitando pedidos" grava na hora (pausa de
+emergência, fora do rascunho). Entrega é CRUD imediato de bairros (adicionar, editar, ativar e
+apagar com `<dialog>` próprio, nunca `window.confirm`), e os botões globais do cabeçalho somem
+nessa aba — inclusive no tablet e no celular, onde o Figma os desenha desabilitados; o "Atendido"
+do novo bairro agora vale já na criação. Loja ganha prévia ao vivo ("Como o cliente vê"), campo
+de logo com upload ou link (o campo de link deixa de ser `<form>` para não aninhar no formulário
+da tela), banners, aviso com contador, cor em hexadecimal maiúsculo com "voltar ao padrão" só
+quando difere de `#E85D04`, endereço, redes sociais (até 6) e "Mostrar os horários". No
+checkout, as formas de pagamento vêm de `loja.formasPagamento` (fallback para as três se vier
+vazio/ausente); a forma salva no aparelho só é mantida se ainda estiver ligada, senão cai na
+primeira disponível, e o campo de troco só aparece com Dinheiro marcado; o pagamento continua sem
+ser persistido em `dadosCliente`. No layout, o trilho de ícones de 92px (641–1024px) substitui a
+lateral textual, o menu vira quatro itens de 72×52 com rótulo de 8,5px, o avatar/Sair e o dock de
+som/alertas ficam empilhados no rodapé do trilho, o painel de alertas abre à direita do trilho, e
+a barra inferior com "Mais" passa a existir só até 640px; a grade da Semana no tablet usa
+`96px 223px minmax(0,1fr) 118px` (respiro 17px só na coluna "aberto"), a linha de bairro no
+tablet encolhe o preço para 84px e o respiro para 16px para "Jardim Paulista" caber em uma linha,
+e a Loja no tablet empilha a prévia acima dos campos.
+
+**Consequência:** o lojista mexe em horários, fluxo, formas de pagamento e identidade sem
+publicar meia configuração; pausar pedidos é imediato mesmo com rascunho sujo; bairros continuam
+valendo na hora, como o checkout espera. Desligar uma forma de pagamento some com ela do checkout
+e faz a API recusar pedidos com ela — inclusive os feitos por link antigo —, mas pedidos lançados
+pelo painel seguem aceitando Pix, cartão e dinheiro. Lojas que nunca editaram `formasPagamento`
+respondem com as três ligadas (sem migração). O formulário de bairro passa a respeitar o
+"Atendido" já na criação. A divergência combinada fica registrada: em Entrega, os botões
+"Descartar"/"Salvar alterações" ficam ocultos em todos os tamanhos (o Figma só mostra desabilitado
+no tablet/celular), porque bairro não participa de rascunho. O trilho do tablet mantém o dock de
+som/alertas empilhado (o Figma só mostra os ícones) e a tela de acompanhamento não muda.
