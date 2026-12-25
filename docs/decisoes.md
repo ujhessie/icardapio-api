@@ -580,3 +580,35 @@ para o botão de voltar também cair no topo, inclusive no painel.
 conteúdo de quem pediu menos movimento; seções já reveladas não somem ao rolar de volta. Trocar
 de tela (cardápio → checkout → acompanhamento → meus pedidos, ida ou volta pelo histórico)
 sempre começa no topo. Sem mudança na API nem no banco.
+
+
+---
+
+## 042 - Cardápio público: cards e cabeçalho de categoria conforme o Figma refinado (25/12/2026)
+
+**Contexto:** os cards do cardápio público ainda seguiam a versão anterior do Figma: foto de
+104px, texto centralizado verticalmente, preço empilhado no canto superior direito (antigo em
+cima do atual) e o "+" numa coluna separada. O cabeçalho de categoria tinha título em peso
+regular e não mostrava a descrição da categoria, embora a seção "14 · Cardápio público —
+refinado" do Figma já definisse tudo isso.
+
+**Decisão:** seguir o Figma refinado ao pé da letra no front (sem mudança de API nem banco).
+O card vira uma linha única de 140px: foto 116×116 (raio 14; 12 no celular) à esquerda; à
+direita, nome 16px SemiBold, selo "Em destaque" de 18px, descrição 13px em até 2 linhas e,
+no rodapé da coluna de texto, o preço atual 15px Bold na cor de texto da loja seguido do
+preço antigo 11px Medium riscado. O "+" de 38px fica absoluto no canto inferior direito e a
+coluna de texto usa a largura inteira. O padding interno de 11px compensa a borda de 1px
+para foto e botão ficarem a 12px da borda; o preço atual reserva 72px (como o layer do
+Figma), então o antigo começa 80px depois do início do atual. A grade fica com 3 colunas no
+desktop (348px, vão 18), 2 no tablet (356px, vão 16) e 1 no celular (358px, vão 12).
+
+O cabeçalho de categoria ganha a barrinha de 4×24 na cor da loja, título 26px SemiBold
+(22px no celular), régua de 1px até o fim da coluna e a descrição da categoria (14px/22,
+13,5px/20 no celular) logo abaixo; o padding de 4px no topo da seção e os 8px depois da
+descrição reproduzem o cabeçalho de 74px (72px no celular) e a grade começa 92px abaixo do
+topo da seção (76px no celular). A descrição entra nas mesmas regras de revelação por
+`useRevelar`, nas animações e nos blocos de `prefers-reduced-motion` e impressão.
+
+**Consequência:** os cards e o cabeçalho batem com o Figma nas três larguras; o preço antigo
+só aparece quando há promoção válida e a ordem visual é atual → antigo. As animações de
+entrada continuam iguais (só `opacity` e `transform`), sem deslocar a barra de categorias.
