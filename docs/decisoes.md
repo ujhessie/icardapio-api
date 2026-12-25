@@ -555,3 +555,28 @@ respondem com as três ligadas (sem migração). O formulário de bairro passa a
 "Descartar"/"Salvar alterações" ficam ocultos em todos os tamanhos (o Figma só mostra desabilitado
 no tablet/celular), porque bairro não participa de rascunho. O trilho do tablet mantém o dock de
 som/alertas empilhado (o Figma só mostra os ícones) e a tela de acompanhamento não muda.
+
+---
+
+## 041 - Cardápio público: entrada animada e troca de tela pelo topo (25/12/2026)
+
+**Contexto:** o cardápio público abria de uma vez, sem hierarquia de entrada, e a navegação
+entre as telas da loja mantinha o scroll da tela anterior — quem estava lá embaixo no cardápio
+abria o checkout ou o acompanhamento já no meio do formulário.
+
+**Decisão:** no front, a entrada do cardápio público passa a ser em camadas: header e capa
+surgem em fade, a busca sobe, a barra de categorias aparece e as pílulas entram em cascata
+(40ms entre elas, teto no 9º item); cada seção revela quando cruza a viewport
+(`IntersectionObserver` no hook `useRevelar`), com o título subindo primeiro e os cards em
+cascata de 55ms parando no 7º item. O estado escondido usa só `opacity 0` (o layout não pula e
+a barra de categorias continua medindo a posição certa), o `animation-fill-mode` é sempre
+`backwards` para devolver o hover do card, e `prefers-reduced-motion: reduce` desliga tudo e
+mostra o conteúdo direto. A barra do carrinho entra de baixo ao aparecer. Um `ScrollAoTopo` no
+`BrowserRouter` zera o scroll (`behavior: 'instant'`, antes da pintura) sempre que o pathname
+muda — não reage a query string nem a âncora — e liga `history.scrollRestoration = 'manual'`
+para o botão de voltar também cair no topo, inclusive no painel.
+
+**Consequência:** o cardápio ganha ritmo de leitura sem atrasar o primeiro card nem esconder
+conteúdo de quem pediu menos movimento; seções já reveladas não somem ao rolar de volta. Trocar
+de tela (cardápio → checkout → acompanhamento → meus pedidos, ida ou volta pelo histórico)
+sempre começa no topo. Sem mudança na API nem no banco.
