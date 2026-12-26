@@ -612,3 +612,29 @@ topo da seção (76px no celular). A descrição entra nas mesmas regras de reve
 **Consequência:** os cards e o cabeçalho batem com o Figma nas três larguras; o preço antigo
 só aparece quando há promoção válida e a ordem visual é atual → antigo. As animações de
 entrada continuam iguais (só `opacity` e `transform`), sem deslocar a barra de categorias.
+
+---
+
+## 043 - Checkout: máscara no telefone / WhatsApp (26/12/2026)
+
+**Contexto:** o campo "Telefone / WhatsApp" do checkout aceitava qualquer texto e só era
+validado no envio (mínimo de 10 dígitos), então o cliente digitava sem ver o formato esperado
+e podia deixar pontuação fora do padrão ou colar o número com DDI.
+
+**Decisão:** no front, o campo ganha a máscara brasileira de telefone em
+`src/utils/telefone.js`: `(DD) XXXX-XXXX` para 10 dígitos (fixo) e `(DD) XXXXX-XXXX` para 11
+(celular), com no máximo 11 dígitos. A formatação acontece em tempo real; letras e outros
+caracteres são descartados; o cursor é preservado ao editar no meio; e Backspace/Delete em
+cima de parêntese, espaço ou hífen apaga também o dígito vizinho para a tecla não "travar"
+no separador. Número colado com DDI (`+55`) ou zero de discagem é normalizado antes da
+máscara (o prefixo só sai quando passa de 11 dígitos, então DDD 55 continua valendo), e o
+`maxLength` do input foi removido para o texto colado chegar inteiro ao handler. O telefone
+salvo sem máscara por versão antiga é reformatado ao abrir o checkout. O valor formatado fica
+no campo, é o que `dadosCliente` guarda no aparelho e o que vai em `cliente.telefone` no
+pedido; a API continua extraindo `telefoneDigitos` e validando de 10 a 11 dígitos com DDD,
+sem mudança de contrato.
+
+**Consequência:** o checkout mostra e guarda o telefone no formato brasileiro em desktop e
+celular, inclusive números colados ou salvos antes da máscara. O limite de 11 dígitos alinha
+o campo com a validação da API. Sem mudança na API, no banco ou nos demais campos de
+telefone do sistema.
