@@ -388,6 +388,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 12/12/2026 | Card de pedido fiel ao Figma: barra de ações segmentada, endereço clicável, tempo total, validação do novo pedido e cor da etapa no topo da coluna |
 | 20/12/2026 | Cardápio v2: categoria com descrição e capa, produto com preço promocional e destaque, reordenação em lote, exclusão bloqueada de categoria com itens; público mostra promoção, preço antigo e "Em destaque" |
 | 26/12/2026 | Checkout: máscara de telefone brasileira no campo Telefone / WhatsApp, com normalização de DDI/zero em número colado e cursor preservado |
+| 26/12/2026 | Alarme de pedido novo: mesmo sino agudo (B5/E5) com harmônicos curtos e fracos, compressor master e ganho para pico 0,94; rajada com 3 toques a cada 3 s e pausa de 16 s |
 
 ---
 
@@ -421,6 +422,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - [x] Fase 4.19 — card de pedido fiel ao Figma: barra segmentada, endereço clicável, tempo total, validação do novo pedido e cor da etapa no topo da coluna
 - [x] Fase 4.20 — cardápio v2: tela de Cardápio do Figma (busca, status, chips, lista agrupada, modais de produto e categoria, exclusão sem `confirm`), preço promocional, destaque, capa/descrição de categoria, reordenação em lote e reflexo no cardápio público
 - [x] Fase 4.21 — checkout: máscara brasileira de telefone no campo Telefone / WhatsApp (fixo e celular), cursor preservado e número colado com DDI/zero normalizado
+- [x] Fase 4.22 — alarme de pedido novo: sino agudo mais limpo e mais alto (harmônicos curtos, compressor master, pico ~0,94) e rajada com 3 toques a cada 3 s e pausa de 16 s
 
 ### Em andamento
 - (nada — próxima feature a definir com o Jesse)

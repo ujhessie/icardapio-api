@@ -638,3 +638,28 @@ sem mudança de contrato.
 celular, inclusive números colados ou salvos antes da máscara. O limite de 11 dígitos alinha
 o campo com a validação da API. Sem mudança na API, no banco ou nos demais campos de
 telefone do sistema.
+
+---
+
+## 044 - Alarme de pedido novo: sino agudo mais limpo e mais alto (26/12/2026)
+
+**Contexto:** o alarme era um sino sintetizado (Web Audio) com quatro notas B5/E5 por
+badalada, harmônicos de oitava e quinta fortes (0,32 e 0,13) sustentados por toda a nota,
+ataque de 6 ms e rajadas de 5 badaladas a cada 3,5 s. O brilho metálico em 2–3 kHz deixava o
+som estridente e cansativo, e o pico do áudio ficava em ~0,47 (baixo).
+
+**Decisão:** manter as mesmas notas (B5 → E5, o alarme continua agudo) e a síntese sem
+arquivo, mudando o desenho do som em `src/servicos/som.js`: os harmônicos de 2,01× e 3,03×
+caem para 0,12 e 0,03 e passam a decair em 45% e 28% do tempo da fundamental; ataque de
+12 ms; notas mais longas (0,95 s e 1,45 s, com a segunda entrando 0,2 s depois); compressor
+master (threshold −16 dB, knee 20, ratio 3, attack 6 ms, release 300 ms) e ganho final
+1,2038 calibrado no `OfflineAudioContext` para o pico renderizado ficar em ~0,94 (−0,5 dBFS),
+o maior valor sem clipar no alto-falante. A rajada do alerta no painel passa a ter 3 toques,
+um a cada 3,0 s, com 16 s de silêncio antes de repetir (25 s por ciclo); `tocarAlerta` usa
+os mesmos padrões e `pararAlerta` continua calando apenas o grupo do alerta.
+
+**Consequência:** o alarme fica agudo e mais presente, sem a estridência de 2–3 kHz: pico
+0,94 contra 0,47 do anterior e energia média da rajada +5,4 dB (RMS), medidos na renderização
+do próprio módulo. O teste do botão de som usa o mesmo timbre. Sem arquivo de áudio, sem
+dependência nova e sem mudança na API, no banco ou no push (que segue com o som padrão do
+sistema).
