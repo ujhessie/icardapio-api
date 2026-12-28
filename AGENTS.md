@@ -118,12 +118,21 @@ copy .env.example .env     # preencha MONGODB_URI e JWT_SEGREDO
 Sem isso a API **não sobe**: o `env.js` falha cedo com "Variável de ambiente faltando".
 No front não existe `.env` local necessário — o proxy do Vite resolve.
 
-### O banco de dev é o MESMO de produção
+### Produção e desenvolvimento têm bancos separados
 
-Desde a fase 0 o projeto usa o mesmo cluster do Atlas no desenvolvimento e no ar
-(um banco só, sem dados divergentes). Consequência prática: **pedido criado em
-`localhost` aparece no painel de produção.** Não é vazamento nem bug.
-Ao testar, cancele ou arquive o pedido depois (regras 14 e 15 da seção 8).
+Mesmo cluster e mesmo usuário do Atlas, mas dois bancos:
+
+- **Produção** (Vercel, `MONGODB_URI` do ambiente Production): `sistema-delivery-prod`.
+  Nasceu limpo em 28/12/2026, só com o superadmin; a loja real é criada pelo painel.
+- **Desenvolvimento** (`.env` local): `sistema-delivery-dev`, cópia do banco antigo
+  (lojas, pedidos e produtos de teste). O Preview da Vercel também aponta para ele.
+
+Trocar de banco é só mudar o nome depois do `.net/` no `MONGODB_URI`. O `.env` local
+**nunca** aponta para produção: script que precise falar com o banco real (backup,
+correção pontual) recebe o `MONGODB_URI` de produção explicitamente, e o comando é
+rodado de propósito. Consequência prática: **pedido criado em `localhost` não aparece
+no painel de produção**, e teste local não suja nem apaga dado real. Pedido de cliente
+de verdade fica só em produção, que não tem backup automático no Atlas M0.
 
 ### CORS só importa em produção
 
@@ -389,6 +398,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 20/12/2026 | Cardápio v2: categoria com descrição e capa, produto com preço promocional e destaque, reordenação em lote, exclusão bloqueada de categoria com itens; público mostra promoção, preço antigo e "Em destaque" |
 | 26/12/2026 | Checkout: máscara de telefone brasileira no campo Telefone / WhatsApp, com normalização de DDI/zero em número colado e cursor preservado |
 | 26/12/2026 | Alarme de pedido novo: mesmo sino agudo (B5/E5) com harmônicos curtos e fracos, compressor master e ganho para pico 0,94; rajada com 3 toques a cada 3 s e pausa de 16 s |
+| 28/12/2026 | Ambientes separados no Atlas: produção em `sistema-delivery-prod` (Vercel Production, só o superadmin novo) e desenvolvimento em `sistema-delivery-dev` (cópia do banco antigo, `.env` local e Preview); `JWT_SEGREDO` diferente por ambiente |
 
 ---
 
@@ -423,6 +433,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - [x] Fase 4.20 — cardápio v2: tela de Cardápio do Figma (busca, status, chips, lista agrupada, modais de produto e categoria, exclusão sem `confirm`), preço promocional, destaque, capa/descrição de categoria, reordenação em lote e reflexo no cardápio público
 - [x] Fase 4.21 — checkout: máscara brasileira de telefone no campo Telefone / WhatsApp (fixo e celular), cursor preservado e número colado com DDI/zero normalizado
 - [x] Fase 4.22 — alarme de pedido novo: sino agudo mais limpo e mais alto (harmônicos curtos, compressor master, pico ~0,94) e rajada com 3 toques a cada 3 s e pausa de 16 s
+- [x] Fase 4.23 — ambientes separados no Atlas: produção limpa em `sistema-delivery-prod` (só o superadmin, Vercel Production) e desenvolvimento em `sistema-delivery-dev` (cópia do banco antigo, `.env` local e Preview), com backup prévio e `JWT_SEGREDO` local novo
 
 ### Em andamento
 - (nada — próxima feature a definir com o Jesse)

@@ -663,3 +663,32 @@ os mesmos padrões e `pararAlerta` continua calando apenas o grupo do alerta.
 do próprio módulo. O teste do botão de som usa o mesmo timbre. Sem arquivo de áudio, sem
 dependência nova e sem mudança na API, no banco ou no push (que segue com o som padrão do
 sistema).
+
+---
+
+## 045 - Ambientes separados: banco de produção e banco de desenvolvimento (28/12/2026)
+
+**Contexto:** desde a fase 0 o `.env` local e a Vercel apontavam para o mesmo banco do
+Atlas (`sistema-delivery`). Qualquer `npm run dev`, script ou teste rodado na máquina de
+desenvolvimento escrevia no banco real: a loja Churrasco do Geilson acumulou pedidos e
+produtos de teste, e um teste podia apagar pedido de verdade. O Churrasco do Geilson
+estava ativo em produção, mas ainda com cardápio de teste, e decidiu-se abrir a loja real
+em um banco limpo, cadastrado manualmente pelo superadmin.
+
+**Decisão:** manter um único cluster e um único usuário do Atlas, mas separar por nome de
+banco no `MONGODB_URI`: **`sistema-delivery-prod`** para produção (ambiente Production da
+Vercel, nascido só com o superadmin novo, sem lojas) e **`sistema-delivery-dev`** para
+desenvolvimento (cópia completa do banco antigo, usado pelo `.env` local e pelo ambiente
+Preview da Vercel). O `JWT_SEGREDO` local foi trocado por um valor próprio; o de produção
+continua só na Vercel. Antes da mudança foi feito um backup local do banco antigo em
+`C:\Users\Jesse\backups\icardapio`. O banco `sistema-delivery` antigo fica congelado como
+reserva por alguns dias e depois é descartado. O `.env.example` e o `AGENTS.md` passam a
+documentar os dois nomes e a regra de nunca apontar o `.env` local para produção.
+
+**Consequência:** pedido criado em `localhost` não aparece nem suja o painel de produção, e
+o banco real começa do zero (numeração de pedidos a partir do #1) só com a loja que o
+superadmin cadastrar. Scripts pontuais que precisem do banco real recebem o
+`MONGODB_URI` de produção explicitamente, de forma deliberada. Sem mudança de código, de
+rotas ou de modelo de dados; a cota gratuita de 512 MB do Atlas passa a ser dividida entre
+os dois bancos. Push e Cloudinary não mudam (as inscrições de push do ambiente de teste
+ficam no `-dev`; o aparelho do balcão assina de novo em produção).
