@@ -692,3 +692,35 @@ superadmin cadastrar. Scripts pontuais que precisem do banco real recebem o
 rotas ou de modelo de dados; a cota gratuita de 512 MB do Atlas passa a ser dividida entre
 os dois bancos. Push e Cloudinary não mudam (as inscrições de push do ambiente de teste
 ficam no `-dev`; o aparelho do balcão assina de novo em produção).
+
+---
+
+## 046 — Backup diário do banco de produção neste PC (28/12/2026)
+
+**Contexto:** depois da separação de ambientes (045), o banco `sistema-delivery-prod` guarda
+os dados reais da loja e o plano gratuito M0 do Atlas não tem backup automático. Um pedido
+apagado por engano, uma alteração errada ou um erro de script não teriam de onde ser
+restaurados; a única cópia existente era o backup manual do banco antigo.
+
+**Decisão:** criar o script `icardapio-api/src/scripts/backup-producao.js`
+(`npm run backup:prod`), que lê o login do Atlas do `.env` local (que aponta para
+`sistema-delivery-dev`), troca apenas o nome do banco para `sistema-delivery-prod` e exporta
+todas as coleções em EJSON (preservando ObjectId e datas) para
+`C:\Users\Jesse\backups\icardapio\producao\AAAA-MM-DD`, fora dos repositórios, junto com um
+`manifesto.json` (data, banco e contagem por coleção) e um `backup.log`. Cada arquivo é
+relido após a gravação para conferir a contagem; o backup do dia só substitui o anterior
+depois de completo (grava numa pasta temporária e renomeia), e a limpeza de pastas com mais
+de 30 dias só acontece após um backup bem-sucedido. Em falha, nada é apagado e o erro vai
+para o log (com credenciais mascaradas); o script recusa rodar se o `.env` não apontar para
+`sistema-delivery-dev`. A tarefa `icardapio-backup-prod` do Agendador de Tarefas do Windows
+roda o script todo dia às 12:00, com "executar assim que possível se o PC estava
+desligado", sob o usuário Jesse (sessão interativa). A pasta pode ser trocada por
+`BACKUP_PASTA`. Restaurar é sempre manual e deliberado: importar os EJSON para um banco
+novo e conferir as contagens contra o manifesto; nunca automático.
+
+**Consequência:** existe uma cópia diária dos dados de produção neste PC, validada por um
+teste de restauração em banco temporário (contagens e conteúdo idênticos, tipos preservados,
+temporário apagado). A cópia não é transacional entre coleções e depende do PC estar ligado
+e do usuário Jesse estar logado em algum momento do dia; se o PC quebrar, as cópias vão
+junto (próximo nível: copiar a pasta para a nuvem). O `.env` local continua sem apontar para
+produção, e o site e a API em produção não mudam.

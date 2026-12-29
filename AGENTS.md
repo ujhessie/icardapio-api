@@ -105,6 +105,7 @@ cd "D:\Projetos Dev\icardapio-front"
 O `--host 0.0.0.0` é o que libera abrir no celular (e é obrigatório para testar push).
 
 Superadmin: `& npm.cmd run criar-superadmin` dentro de `icardapio-api`.
+Backup de produção: `& npm.cmd run backup:prod` dentro de `icardapio-api` (veja abaixo).
 
 ### O `.env` NÃO vem do git
 
@@ -132,7 +133,20 @@ Trocar de banco é só mudar o nome depois do `.net/` no `MONGODB_URI`. O `.env`
 correção pontual) recebe o `MONGODB_URI` de produção explicitamente, e o comando é
 rodado de propósito. Consequência prática: **pedido criado em `localhost` não aparece
 no painel de produção**, e teste local não suja nem apaga dado real. Pedido de cliente
-de verdade fica só em produção, que não tem backup automático no Atlas M0.
+de verdade fica só em produção, cujo backup é o local feito neste PC (o Atlas M0 não
+tem backup automático no plano).
+
+### Backup de produção (neste PC)
+
+`& npm.cmd run backup:prod` (dentro de `icardapio-api`) lê o login do Atlas do `.env`
+local, troca só o nome do banco para `sistema-delivery-prod` (conexão só de leitura) e
+grava um arquivo EJSON por coleção + `manifesto.json` em
+`C:\Users\Jesse\backups\icardapio\producao\AAAA-MM-DD` (fora dos repositórios), mantendo
+30 dias e anotando cada execução em `backup.log`. A tarefa do Agendador de Tarefas do
+Windows `icardapio-backup-prod` roda todo dia às 12:00 e, se o PC estava desligado, roda
+na próxima vez que o usuário Jesse estiver logado. A pasta pode ser trocada por
+`BACKUP_PASTA`. Restaurar é **sempre manual e deliberado**: importar os EJSON para um
+banco novo e conferir as contagens contra o manifesto — nunca automático.
 
 ### CORS só importa em produção
 
@@ -187,7 +201,7 @@ icardapio-api/                 ← repositório da API (Express + Mongo)
     ├── middlewares/           ← autenticar, exigirSuperadmin, tratarErro
     ├── lib/                   ← push.js, cloudinary.js, pedidoPublico.js, horario.js,
     │                            socket.js, ApiError.js, asyncHandler.js
-    └── scripts/               ← criar-superadmin.js, seed.js
+    └── scripts/               ← criar-superadmin.js, backup-producao.js, seed.js
 ```
 
 ```
@@ -399,6 +413,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 26/12/2026 | Checkout: máscara de telefone brasileira no campo Telefone / WhatsApp, com normalização de DDI/zero em número colado e cursor preservado |
 | 26/12/2026 | Alarme de pedido novo: mesmo sino agudo (B5/E5) com harmônicos curtos e fracos, compressor master e ganho para pico 0,94; rajada com 3 toques a cada 3 s e pausa de 16 s |
 | 28/12/2026 | Ambientes separados no Atlas: produção em `sistema-delivery-prod` (Vercel Production, só o superadmin novo) e desenvolvimento em `sistema-delivery-dev` (cópia do banco antigo, `.env` local e Preview); `JWT_SEGREDO` diferente por ambiente |
+| 28/12/2026 | Backup diário de produção para este PC: `npm run backup:prod` exporta EJSON + manifesto em `C:\Users\Jesse\backups\icardapio\producao`, guarda 30 dias e roda pelo Agendador às 12:00 (`icardapio-backup-prod`); restauração é manual |
 
 ---
 
@@ -434,6 +449,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - [x] Fase 4.21 — checkout: máscara brasileira de telefone no campo Telefone / WhatsApp (fixo e celular), cursor preservado e número colado com DDI/zero normalizado
 - [x] Fase 4.22 — alarme de pedido novo: sino agudo mais limpo e mais alto (harmônicos curtos, compressor master, pico ~0,94) e rajada com 3 toques a cada 3 s e pausa de 16 s
 - [x] Fase 4.23 — ambientes separados no Atlas: produção limpa em `sistema-delivery-prod` (só o superadmin, Vercel Production) e desenvolvimento em `sistema-delivery-dev` (cópia do banco antigo, `.env` local e Preview), com backup prévio e `JWT_SEGREDO` local novo
+- [x] Fase 4.24 — backup diário do banco de produção para este PC: EJSON + manifesto em `C:\Users\Jesse\backups\icardapio\producao`, retenção de 30 dias, tarefa `icardapio-backup-prod` às 12:00 e teste de restauração em banco temporário
 
 ### Em andamento
 - (nada — próxima feature a definir com o Jesse)
