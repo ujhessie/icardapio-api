@@ -73,8 +73,13 @@ o endereço anterior não abre mais o balcão.
 | `papel` | String | `superadmin` \| `dono` \| `atendente` |
 | `lojaId` | ObjectId | ref `Loja`; `null` para superadmin |
 | `ativo` | Boolean | padrão `true` |
+| `versaoSessao` | Number | padrão `0`; vai no JWT e é comparado com o banco a cada chamada |
 
 **Índices:** `email` (único), `{ lojaId, ativo }`.
+
+Deslogar um usuário é `$inc: { versaoSessao: 1 }`: os tokens emitidos antes ficam com a versão
+anterior e passam a responder 401. Registro antigo sem o campo conta como 0, assim como token
+sem o claim — o deploy não derruba sessões existentes.
 
 ---
 

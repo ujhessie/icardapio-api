@@ -11,6 +11,8 @@ import {
   MODOS_BALCAO,
   ORDEM_STATUS,
   PAPEIS,
+  SENHA_MAX,
+  SENHA_MIN,
   SITUACOES_LOJA,
   TEMPO_MAX,
   TEMPO_MIN,
@@ -349,8 +351,12 @@ export async function criarLoja({
     throw new ApiError(400, 'Informe nome, e-mail e senha do dono')
   }
 
-  if (String(dono.senha).length < 6) {
-    throw new ApiError(400, 'A senha do dono precisa ter pelo menos 6 caracteres')
+  if (String(dono.senha).length < SENHA_MIN) {
+    throw new ApiError(400, `A senha do dono precisa ter pelo menos ${SENHA_MIN} caracteres`)
+  }
+
+  if (String(dono.senha).length > SENHA_MAX) {
+    throw new ApiError(400, `A senha do dono pode ter até ${SENHA_MAX} caracteres`)
   }
 
   const email = String(dono.email).toLowerCase().trim()

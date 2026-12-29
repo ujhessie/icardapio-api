@@ -26,6 +26,10 @@ Superadmin recebe 403 nas rotas de cardápio, bairros, pedidos, uploads e push.
 | POST | `/auth/login` | público | `{ email, senha }` → `{ token, usuario }` |
 | GET | `/auth/eu` | logado | Dados do usuário do token |
 
+O token carrega `versaoSessao`. Se o número não bater com o do banco (usuário deslogado pelo
+superadmin ou token vencido), qualquer rota autenticada responde
+`401 { erro: "Sessão encerrada. Entre de novo." }`. Token antigo sem o claim conta como 0.
+
 ---
 
 ## Cadastro público
@@ -48,6 +52,18 @@ O dono já sai logado. A loja só fica visível ao público depois da aprovaçã
 | PATCH | `/lojas/:id` | superadmin | Atualiza dados da loja |
 | PATCH | `/lojas/:id/situacao` | superadmin | `{ situacao }` → aprova, suspende ou reativa |
 | GET | `/super/resumo` | superadmin | Contadores por situação (total, ativas, pendentes, suspensas) |
+
+### Usuários (superadmin)
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| GET | `/super/usuarios` | superadmin | Lista todos os usuários (nome, e-mail, papel, ativo, loja) — sem senha nem `versaoSessao` |
+| PATCH | `/super/usuarios/:id` | superadmin | `{ email?, senha? }` → edita e-mail e/ou senha, inclusive do próprio superadmin; senha 8–100, em branco mantém a atual; e-mail duplicado → 409 |
+| POST | `/super/usuarios/:id/deslogar` | superadmin | Incrementa `versaoSessao` do usuário → tokens anteriores dele passam a responder 401 |
+| POST | `/super/usuarios/deslogar-todos` | superadmin | Incrementa `versaoSessao` de todos, exceto quem chamou → `{ deslogados }` |
+
+Trocar e-mail ou senha não incrementa `versaoSessao`; para encerrar sessões abertas, use as
+duas rotas de deslogar.
 
 ---
 

@@ -724,3 +724,56 @@ temporário apagado). A cópia não é transacional entre coleções e depende d
 e do usuário Jesse estar logado em algum momento do dia; se o PC quebrar, as cópias vão
 junto (próximo nível: copiar a pasta para a nuvem). O `.env` local continua sem apontar para
 produção, e o site e a API em produção não mudam.
+
+---
+
+## 047 — Seção Usuários no superadmin e sessão invalidável (28/12/2026)
+
+**Contexto:** o superadmin só enxergava lojas e o resumo da plataforma. Se o dono de uma
+loja esquecia a senha, perdia o acesso ao e-mail ou precisava ser desconectado na hora (por
+exemplo, aparelho emprestado no balcão), não havia caminho pelo painel: só mexendo direto no
+banco. Com JWT sem estado, apagar ou trocar a senha também não derrubava uma sessão já
+aberta — o token continuava valendo até vencer.
+
+**Decisão:** criar a seção **Usuários** no painel do superadmin e permitir encerrar sessões
+de fora, sem guardar lista de tokens (a Vercel é serverless e várias instâncias atendem ao
+mesmo tempo):
+
+- **`versaoSessao`** (Number, padrão 0) em `Usuario`. O JWT passa a carregar `versaoSessao`, e
+  `autenticar` compara esse número com o do banco; se divergir, responde
+  `401 { erro: "Sessão encerrada. Entre de novo." }`. Token antigo sem o claim conta como 0,
+  então o deploy não derruba as sessões existentes. Usuário sem o campo gravado também
+  conta como 0.
+- **Deslogar** = `POST /api/super/usuarios/:id/deslogar`, incrementa `versaoSessao` daquele
+  usuário (`$inc`); todos os tokens anteriores dele viram inválidos na próxima chamada.
+  **Deslogar usuários conectados** = `POST /api/super/usuarios/deslogar-todos`, incrementa
+  todos exceto o superadmin que clicou e devolve `{ deslogados }` (quantos foram atingidos).
+- **Listar e editar:** `GET /api/super/usuarios` devolve nome, e-mail, papel, ativo e a loja
+  (sem `senhaHash`, sem `versaoSessao`); `PATCH /api/super/usuarios/:id` aceita `{ email?, senha? }`,
+  normaliza o e-mail (trim + minúsculo), recusa formato inválido (400) e duplicado (409),
+  mantém a senha atual quando o campo vem vazio e grava a nova com bcrypt. Vale também para
+  o próprio superadmin.
+- **Senha mínima unificada em 8** (`SENHA_MIN = 8`, `SENHA_MAX = 100` em `constantes.js`),
+  valendo no cadastro público, na criação manual de loja e na edição pelo superadmin — no
+  back e no front (`minLength`). Login não revalida tamanho: senha antiga com menos de 8
+  continua entrando.
+- **No front:** a seção lista os usuários com botão **Editar** (modal só de e-mail, nova
+  senha e confirmação, com mostrar/ocultar e mínimo 8; envia só o que mudou) e **Deslogar**
+  por linha, mais o botão global **Deslogar usuários conectados**. Confirmação em `<dialog>`
+  próprio (sem `window.confirm`) e feedback na própria tela (sem `alert`). Deslogar a si
+  mesmo chama `sair()` e volta ao login.
+- **401 global no front:** `requisitar` dispara um tratador registrado pelo `AuthProvider`
+  quando uma chamada com token leva 401 — exceto `/auth/login` (senha errada tem mensagem
+  própria) e `/auth/eu` (checagem inicial, que só limpa o token para não jogar quem está no
+  cardápio público para o login). O tratador apaga o token, limpa o usuário, vai para
+  `/admin/login` e o login mostra "Sessão encerrada. Entre de novo."; `entrar()` e `sair()`
+  limpam o aviso.
+
+**Consequência:** trocar e-mail ou senha **não** derruba sessões por si só (o dono precisa
+fazer login de novo para testar, ou o superadmin clica em Deslogar); a inscrição de push é
+da loja/aparelho, não da sessão, e não é afetada. Um token deslogado só é rejeitado na
+próxima chamada — o polling do painel, por exemplo, já leva 401 e a tela cai no login com o
+aviso; na tela do superadmin, que não faz polling, a sessão encerrada aparece na próxima
+ação. O login do deslogado passa a usar a senha nova imediatamente. A seção nova não cria
+nem apaga usuários e não muda papel, nome, loja ou `ativo`: criar atendente e trocar o
+próprio perfil continuam na lista de "não implementado".

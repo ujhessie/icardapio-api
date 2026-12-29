@@ -31,6 +31,9 @@ const usuarioSchema = new mongoose.Schema(
       default: null,
     },
     ativo: { type: Boolean, default: true },
+    // Versão que vai no token. O superadmin soma 1 para derrubar as sessões
+    // abertas do usuário sem precisar de lista de tokens.
+    versaoSessao: { type: Number, default: 0 },
   },
   { timestamps: { createdAt: 'criadoEm', updatedAt: 'atualizadoEm' } },
 )

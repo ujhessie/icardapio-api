@@ -26,6 +26,12 @@ export async function autenticar(req, res, next) {
       throw new ApiError(403, 'Usuário inativo')
     }
 
+    // Superadmin "desloga" somando 1 em versaoSessao: qualquer token emitido
+    // antes deixa de bater aqui.
+    if ((dados.versaoSessao ?? 0) !== (usuario.versaoSessao ?? 0)) {
+      throw new ApiError(401, 'Sessão encerrada. Entre de novo.')
+    }
+
     req.usuario = usuario
     next()
   } catch (erro) {

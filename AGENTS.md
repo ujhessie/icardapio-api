@@ -24,6 +24,7 @@ tarefa. O que ainda falta está na seção 10.
 | Área | Estado |
 |---|---|
 | Login, cadastro, superadmin e CRUD de lojas | real (API + banco) |
+| Usuários no superadmin (editar e-mail/senha, deslogar um ou todos) | real (API + banco + sessão invalidável) |
 | Cardápio v2 (categorias com descrição e capa, produtos com preço promocional e destaque, arrastar para ordenar, busca e filtros) | real (API + banco) |
 | Bairros, taxa e tempo de entrega | real (API + banco) |
 | Cardápio público (carrossel de capas, aviso, busca, modal, rodapé, preço promocional e destaques) | real (API + polling) |
@@ -268,7 +269,7 @@ Detalhes completos em [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).
 | Coleção | Campos principais |
 |---|---|
 | **Loja** | nome, slug, telefone, endereco, logo, capa/capas, aviso, corPrimaria, aberta, horarios, datasEspeciais, redesSociais, mostrarHorarios, tempos, fluxoPedidos, `situacao`, proximoNumero |
-| **Usuario** | nome, email, senhaHash, papel (`superadmin` \| `dono` \| `atendente`), lojaId |
+| **Usuario** | nome, email, senhaHash, papel (`superadmin` \| `dono` \| `atendente`), lojaId, ativo, `versaoSessao` |
 | **Categoria** | lojaId, nome, descricao, capa, ordem, ativa |
 | **Produto** | lojaId, categoriaId, nome, descricao, preco, precoPromocional, destaque, imagem, disponivel, ordem |
 | **Bairro** | lojaId, nome, taxaEntrega, tempoEstimado, ativo |
@@ -291,6 +292,7 @@ Detalhes em [`docs/rotas-api.md`](docs/rotas-api.md). Todas começam com `/api`.
 - `POST /api/cadastro` — cadastro público (loja nasce `pendente`)
 - `/api/lojas` — CRUD de lojas (superadmin) · `/api/minha-loja` — a própria loja
 - `/api/super/resumo` — panorama do superadmin
+- `/api/super/usuarios` — `GET /` lista · `PATCH /:id` (`{ email?, senha? }`) · `POST /:id/deslogar` · `POST /deslogar-todos` (exceto quem chamou)
 - `/api/cardapio` — categorias e produtos · `/api/bairros` — bairros e taxas. No cardápio:
   `PATCH /cardapio/categorias/ordem` (`{ ids }` com todas as categorias da loja) e
   `PATCH /cardapio/produtos/ordem` (`{ categoriaId, ids }` com todos os produtos da categoria)
@@ -366,6 +368,17 @@ Detalhes em [`docs/rotas-api.md`](docs/rotas-api.md). Todas começam com `/api`.
     metade. Produto novo nasce no fim da categoria (maior `ordem` + 1).
 29. **Categoria com produtos não pode ser excluída** (400 com `bloqueio`): o lojista precisa
     mover ou excluir os itens antes. O front mostra o aviso com um único botão "Entendi".
+30. **Sessão vale enquanto `versaoSessao` bater.** O JWT carrega a versão e `autenticar` compara
+    com a do banco; divergiu, responde 401 `"Sessão encerrada. Entre de novo."`. Deslogar é
+    `$inc` em `versaoSessao` (um usuário ou todos, exceto o superadmin que clicou); token antigo
+    sem o claim conta como 0. Trocar e-mail ou senha **não** derruba sessão — só Deslogar.
+31. **Senha nova tem de 8 a 100 caracteres** (`SENHA_MIN`/`SENHA_MAX` em `constantes.js`, back e
+    front): cadastro público, loja criada manualmente e edição pelo superadmin. Login não
+    revalida tamanho — senha antiga menor continua entrando. O hash nunca sai da API.
+32. **401 no front só derruba a sessão em chamada autenticada.** `requisitar` chama o tratador do
+    `AuthProvider` quando leva 401 com token, exceto `/auth/login` (senha errada) e `/auth/eu`
+    (checagem inicial): apaga o token, volta para `/admin/login` e mostra o aviso de sessão
+    encerrada.
 
 ---
 
@@ -414,6 +427,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 | 26/12/2026 | Alarme de pedido novo: mesmo sino agudo (B5/E5) com harmônicos curtos e fracos, compressor master e ganho para pico 0,94; rajada com 3 toques a cada 3 s e pausa de 16 s |
 | 28/12/2026 | Ambientes separados no Atlas: produção em `sistema-delivery-prod` (Vercel Production, só o superadmin novo) e desenvolvimento em `sistema-delivery-dev` (cópia do banco antigo, `.env` local e Preview); `JWT_SEGREDO` diferente por ambiente |
 | 28/12/2026 | Backup diário de produção para este PC: `npm run backup:prod` exporta EJSON + manifesto em `C:\Users\Jesse\backups\icardapio\producao`, guarda 30 dias e roda pelo Agendador às 12:00 (`icardapio-backup-prod`); restauração é manual |
+| 28/12/2026 | Seção Usuários no superadmin: `versaoSessao` no JWT/banco para deslogar um ou todos sem estado, edição de e-mail/senha (mínimo 8, inclusive do próprio superadmin), 401 global no front com aviso de sessão encerrada |
 
 ---
 
@@ -450,13 +464,14 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 - [x] Fase 4.22 — alarme de pedido novo: sino agudo mais limpo e mais alto (harmônicos curtos, compressor master, pico ~0,94) e rajada com 3 toques a cada 3 s e pausa de 16 s
 - [x] Fase 4.23 — ambientes separados no Atlas: produção limpa em `sistema-delivery-prod` (só o superadmin, Vercel Production) e desenvolvimento em `sistema-delivery-dev` (cópia do banco antigo, `.env` local e Preview), com backup prévio e `JWT_SEGREDO` local novo
 - [x] Fase 4.24 — backup diário do banco de produção para este PC: EJSON + manifesto em `C:\Users\Jesse\backups\icardapio\producao`, retenção de 30 dias, tarefa `icardapio-backup-prod` às 12:00 e teste de restauração em banco temporário
+- [x] Fase 4.25 — seção Usuários no superadmin: lista, edita e-mail/senha (mínimo 8), desloga um usuário ou todos exceto o próprio superadmin via `versaoSessao` no JWT, e o front trata 401 global com aviso de sessão encerrada
 
 ### Em andamento
 - (nada — próxima feature a definir com o Jesse)
 
 ### Próximos passos
 - [ ] Fase 5 — seed de demonstração, README final e revisão
-- [ ] Definir com o Jesse a próxima feature (o guia e os docs já estão em dia até 20/12/2026)
+- [ ] Definir com o Jesse a próxima feature (o guia e os docs já estão em dia até 28/12/2026)
 
 ---
 
@@ -497,7 +512,7 @@ Histórico completo em [`docs/decisoes.md`](docs/decisoes.md).
 
 - **Loja** — um restaurante dentro do sistema. Tem slug próprio e dados isolados.
 - **Slug** — apelido da loja na URL (`/pizzaria-do-ze`).
-- **Superadmin** — você. Cria lojas e enxerga tudo.
+- **Superadmin** — você. Cria lojas, gerencia usuários e enxerga tudo.
 - **JWT** — token que prova que o usuário está logado. Vai no header `Authorization`.
 - **Quadro** — a tela de pedidos por etapa (o antigo "kanban").
 - **Polling** — o navegador pergunta de tempos em tempos se algo mudou. É o que substitui o

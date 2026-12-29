@@ -7,6 +7,7 @@ export function gerarToken(usuario) {
       id: usuario._id.toString(),
       papel: usuario.papel,
       lojaId: usuario.lojaId ? usuario.lojaId.toString() : null,
+      versaoSessao: usuario.versaoSessao ?? 0,
     },
     env.jwtSegredo,
     { expiresIn: env.jwtExpiraEm },

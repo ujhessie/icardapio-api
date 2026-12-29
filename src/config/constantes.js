@@ -74,6 +74,12 @@ export const LIMITE_REDES = 6
 // e o cliente passa reto pelo cardápio.
 export const LIMITE_CAPAS = 5
 
+// Senha nova (cadastro, loja criada pelo superadmin e troca de senha) exige
+// pelo menos 8 caracteres. Login não revalida tamanho: senha antiga continua
+// valendo.
+export const SENHA_MIN = 8
+export const SENHA_MAX = 100
+
 // Situação da loja, controlada pelo superadmin.
 export const SITUACOES_LOJA = {
   PENDENTE: 'pendente',
